@@ -1,0 +1,16 @@
+{
+  "name": "ticketchain-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TicketChain Node.js Express backend, SQLite indexer, and gate scanner relayer",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "dotenv": "^16.4.7",
+    "ethers": "^6.13.5",
+    "express": "^4.21.2"
+  }
+}

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Portal — TicketChain</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="nav-bar">
+        <a href="/index.html" class="brand">
+          <span class="brand-mark">TC</span>
+          <span>TicketChain</span>
+        </a>
+        <div class="nav-links">
+          <a href="/index.html">Events</a>
+          <a href="/market.html">Resale Market</a>
+          <a href="/my-tickets.html">My Tickets</a>
+          <a href="/organiser.html">Organiser</a>
+          <a href="/scan.html">Gate Scan</a>
+          <a href="/admin.html" class="active">Admin</a>
+        </div>
+        <div class="wallet-area">
+          <span id="wallet-address" class="wallet-pill hidden"></span>
+          <button id="connect-wallet-btn" class="btn btn-primary btn-sm" type="button">Connect Wallet</button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+      <div id="network-banner" class="banner banner-warn hidden"></div>
+      <div id="tx-status" class="banner hidden"></div>
+
+      <section class="page-head">
+        <div>
+          <h1>Admin Portal</h1>
+          <p class="subtitle">On-chain role-gated governance, emergency controls, monitoring, and audit log.</p>
+        </div>
+        <button id="admin-login-btn" type="button" class="btn btn-secondary btn-sm hidden">Sign In as Admin</button>
+      </section>
+
+      <div id="admin-gate" class="empty-state">
+        <h2>Connect Admin Wallet</h2>
+        <p class="muted">Requires DEFAULT_ADMIN_ROLE on-chain and a signed wallet session.</p>
+      </div>
+
+      <div id="admin-content" class="form-grid hidden" style="gap: 1.35rem;">
+        <section id="overview-counts" class="grid"></section>
+
+        <div class="two-col">
+          <section class="card">
+            <div class="card-body">
+              <h2 class="card-title">Emergency Pause Controls</h2>
+              <p class="field-hint">Each action requires typing PAUSE or UNPAUSE in the confirmation dialog.</p>
+              <div class="meta-list">
+                <div class="meta-row">
+                  <span>EventTicket Status</span>
+                  <strong id="ticket-pause-state">-</strong>
+                </div>
+                <div class="meta-row">
+                  <span>TicketMarketplace Status</span>
+                  <strong id="market-pause-state">-</strong>
+                </div>
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.9rem;">
+                <button id="pause-ticket-btn" type="button" class="btn btn-danger btn-sm">Pause EventTicket</button>
+                <button id="unpause-ticket-btn" type="button" class="btn btn-secondary btn-sm">Unpause EventTicket</button>
+                <button id="pause-market-btn" type="button" class="btn btn-danger btn-sm">Pause Marketplace</button>
+                <button id="unpause-market-btn" type="button" class="btn btn-secondary btn-sm">Unpause Marketplace</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-body">
+              <h2 class="card-title">Platform Settings &amp; Scanners</h2>
+              <form id="fee-form" class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-row-2">
+                  <div class="form-row">
+                    <label for="platform-fee-input">Platform Fee (bps, max 500)</label>
+                    <input id="platform-fee-input" type="number" min="0" max="500" step="1" required />
+                    <span id="fee-error" class="field-error hidden"></span>
+                  </div>
+                  <div class="form-row" style="align-self: end;">
+                    <button type="submit" class="btn btn-primary btn-sm">Update Fee</button>
+                  </div>
+                </div>
+              </form>
+
+              <form id="recipient-form" class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-row-2">
+                  <div class="form-row">
+                    <label for="fee-recipient-input">Fee Recipient Address</label>
+                    <input id="fee-recipient-input" type="text" class="mono" required />
+                  </div>
+                  <div class="form-row" style="align-self: end;">
+                    <button type="submit" class="btn btn-primary btn-sm">Update Recipient</button>
+                  </div>
+                </div>
+              </form>
+
+              <form id="scanner-form" class="form-grid">
+                <div class="form-row">
+                  <label for="scanner-address-input">Gate Scanner Address (SCANNER_ROLE)</label>
+                  <input id="scanner-address-input" type="text" class="mono" placeholder="0x..." required />
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                  <button id="grant-scanner-btn" type="button" class="btn btn-accent btn-sm">Grant SCANNER_ROLE</button>
+                  <button id="revoke-scanner-btn" type="button" class="btn btn-danger btn-sm">Revoke SCANNER_ROLE</button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-body">
+            <h2 class="card-title">Organiser Applications</h2>
+            <div id="applications-list" class="form-grid"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-body">
+            <h2 class="card-title">Flagged Activity</h2>
+            <div id="flagged-list" class="form-grid"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-body">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.9rem;">
+              <h2 class="card-title" style="margin: 0;">Read-Only Monitoring</h2>
+              <form id="monitor-search-form" style="display: flex; gap: 0.5rem; min-width: 280px;">
+                <input id="monitor-search-input" type="text" placeholder="Search wallet address or token ID" />
+                <button type="submit" class="btn btn-secondary btn-sm">Search</button>
+              </form>
+            </div>
+            <div id="monitoring-panels" class="form-grid"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-body">
+            <h2 class="card-title">Admin Audit Log</h2>
+            <div id="audit-log-list" class="form-grid"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Confirmation Dialog for Pause / Unpause -->
+    <dialog id="confirm-dialog" style="background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; max-width: 420px; width: 92%;">
+      <form id="confirm-dialog-form" class="form-grid">
+        <h3 id="confirm-dialog-title" style="margin: 0;">Confirm Action</h3>
+        <p id="confirm-dialog-desc" class="muted" style="margin: 0;"></p>
+        <div class="form-row">
+          <label for="confirm-word-input">Type <strong id="confirm-expected-word">PAUSE</strong> to confirm</label>
+          <input id="confirm-word-input" type="text" autocomplete="off" required />
+          <span id="confirm-word-error" class="field-error hidden"></span>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+          <button id="confirm-cancel-btn" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+          <button type="submit" class="btn btn-danger btn-sm">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+    <script type="module" src="/js/pages/admin.js"></script>
+  </body>
+</html>

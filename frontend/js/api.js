@@ -1,0 +1,144 @@
+import { API_URL } from "./config.js";
+
+async function request(path, options = {}) {
+  const res = await fetch(`${API_URL}${path}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export const api = {
+  getEvents(organiser = "") {
+    const qs = organiser ? `?organiser=${encodeURIComponent(organiser)}` : "";
+    return request(`/api/events${qs}`);
+  },
+  getEvent(eventId) {
+    return request(`/api/events/${encodeURIComponent(eventId)}`);
+  },
+  uploadEventMetadata(payload, token) {
+    return request("/api/events/metadata", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  },
+  getTickets(owner) {
+    return request(`/api/tickets?owner=${encodeURIComponent(owner)}`);
+  },
+  getCaptcha() {
+    return request("/api/tickets/captcha");
+  },
+  purchaseCheck(payload, token) {
+    return request("/api/tickets/purchase-check", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  },
+  releasePurchase(reservationId, token) {
+    return request("/api/tickets/purchase-release", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ reservationId }),
+    });
+  },
+  getNonce(address) {
+    return request(`/api/auth/nonce?address=${encodeURIComponent(address)}`);
+  },
+  verifyAuth(address, signature) {
+    return request("/api/auth/verify", {
+      method: "POST",
+      body: JSON.stringify({ address, signature }),
+    });
+  },
+  getMe(token) {
+    return request("/api/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+  requestVerificationCode(contactType, contactValue, token) {
+    return request("/api/auth/request-code", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ contactType, contactValue }),
+    });
+  },
+  confirmVerificationCode(code, token) {
+    return request("/api/auth/confirm-code", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ code }),
+    });
+  },
+  getListings(eventId = "") {
+    const qs = eventId ? `?eventId=${encodeURIComponent(eventId)}` : "";
+    return request(`/api/listings${qs}`);
+  },
+  verifyScan(payload) {
+    return request("/api/scan/verify", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  markScanUsed(payload) {
+    return request("/api/scan/mark-used", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  applyOrganiser(payload) {
+    return request("/api/organisers/apply", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  getAdminApplications(token) {
+    return request("/api/admin/applications", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+  decideAdminApplication(id, payload, token) {
+    return request(`/api/admin/applications/${encodeURIComponent(id)}/decision`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  },
+  getAdminOverview(query, token) {
+    const qs = query ? `?q=${encodeURIComponent(query)}` : "";
+    return request(`/api/admin/overview${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+  getAdminAuditLog(token) {
+    return request("/api/admin/audit-log", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+  recordAdminAction(payload, token) {
+    return request("/api/admin/audit-log", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  },
+  getDeployArtifacts() {
+    return request("/api/deploy/artifacts");
+  },
+  registerDeployment(payload, token) {
+    return request("/api/deploy/register", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  },
+};

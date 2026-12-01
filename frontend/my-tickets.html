@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Tickets — TicketChain</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="nav-bar">
+        <a href="/index.html" class="brand">
+          <span class="brand-mark">TC</span>
+          <span>TicketChain</span>
+        </a>
+        <div class="nav-links">
+          <a href="/index.html">Events</a>
+          <a href="/market.html">Resale Market</a>
+          <a href="/my-tickets.html" class="active">My Tickets</a>
+          <a href="/organiser.html">Organiser</a>
+          <a href="/scan.html">Gate Scan</a>
+          <a href="/admin.html">Admin</a>
+        </div>
+        <div class="wallet-area">
+          <span id="wallet-address" class="wallet-pill hidden"></span>
+          <button id="connect-wallet-btn" class="btn btn-primary btn-sm" type="button">Connect Wallet</button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+      <div id="network-banner" class="banner banner-warn hidden"></div>
+      <div id="tx-status" class="banner hidden"></div>
+
+      <section class="page-head">
+        <div>
+          <h1>My Tickets</h1>
+          <p class="subtitle">View owned tickets, list valid tickets within the price cap, or generate rotating check-in QR codes.</p>
+        </div>
+      </section>
+
+      <div id="tickets-container"></div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
+    <script type="module" src="/js/pages/my-tickets.js"></script>
+  </body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Organiser Portal — TicketChain</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="nav-bar">
+        <a href="/index.html" class="brand">
+          <span class="brand-mark">TC</span>
+          <span>TicketChain</span>
+        </a>
+        <div class="nav-links">
+          <a href="/index.html">Events</a>
+          <a href="/market.html">Resale Market</a>
+          <a href="/my-tickets.html">My Tickets</a>
+          <a href="/organiser.html" class="active">Organiser</a>
+          <a href="/scan.html">Gate Scan</a>
+          <a href="/admin.html">Admin</a>
+        </div>
+        <div class="wallet-area">
+          <span id="wallet-address" class="wallet-pill hidden"></span>
+          <button id="connect-wallet-btn" class="btn btn-primary btn-sm" type="button">Connect Wallet</button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+      <div id="network-banner" class="banner banner-warn hidden"></div>
+      <div id="tx-status" class="banner hidden"></div>
+
+      <section class="page-head">
+        <div>
+          <h1>Organiser Dashboard</h1>
+          <p class="subtitle">Publish events with on-chain resale rules and monitor primary sales and royalties.</p>
+        </div>
+      </section>
+
+      <div class="two-col">
+        <div class="form-grid">
+          <section class="card">
+            <div class="card-body">
+              <h2 class="card-title">Create New Event</h2>
+              <p id="role-notice" class="field-hint">Connect a wallet holding ORGANISER_ROLE to publish events.</p>
+
+              <form id="create-event-form" class="form-grid">
+                <div class="form-row">
+                  <label for="ev-name">Event Name</label>
+                  <input id="ev-name" type="text" required placeholder="Summer Nights Festival" />
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-row">
+                    <label for="ev-venue">Venue</label>
+                    <input id="ev-venue" type="text" placeholder="Main Arena, London" />
+                  </div>
+                  <div class="form-row">
+                    <label for="ev-image">Cover Image (optional)</label>
+                    <input id="ev-image" type="file" accept="image/png,image/jpeg,image/webp" />
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <label for="ev-description">Description</label>
+                  <textarea id="ev-description" rows="2" placeholder="Describe your event..."></textarea>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-row">
+                    <label for="ev-date">Event Date &amp; Time</label>
+                    <input id="ev-date" type="datetime-local" required />
+                  </div>
+                  <div class="form-row">
+                    <label for="ev-deadline">Resale Deadline</label>
+                    <input id="ev-deadline" type="datetime-local" required />
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-row">
+                    <label for="ev-price">Face Price (ETH)</label>
+                    <input id="ev-price" type="number" step="0.0001" min="0" value="0.05" required />
+                  </div>
+                  <div class="form-row">
+                    <label for="ev-supply">Total Supply</label>
+                    <input id="ev-supply" type="number" min="1" step="1" value="100" required />
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-row">
+                    <label for="ev-max-resale">Max Resale Cap (%)</label>
+                    <input id="ev-max-resale" type="number" min="100" max="500" step="1" value="110" required />
+                    <span class="field-hint">100% = face price, 110% = 11000 bps</span>
+                  </div>
+                  <div class="form-row">
+                    <label for="ev-royalty">Organiser Royalty (%)</label>
+                    <input id="ev-royalty" type="number" min="0" max="50" step="0.5" value="10" required />
+                    <span class="field-hint">Max 50% (5000 bps)</span>
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <label for="ev-max-wallet">Max Tickets Per Wallet</label>
+                  <input id="ev-max-wallet" type="number" min="1" max="50" step="1" value="4" required />
+                </div>
+
+                <button id="create-event-btn" type="submit" class="btn btn-primary">Create Event On-Chain</button>
+              </form>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-body">
+              <h2 class="card-title">Apply to Be an Organiser</h2>
+              <p class="field-hint">Need ORGANISER_ROLE? Submit your details for platform admin approval.</p>
+              <form id="apply-organiser-form" class="form-grid">
+                <div class="form-row">
+                  <label for="app-wallet">Wallet Address</label>
+                  <input id="app-wallet" type="text" required placeholder="0x..." class="mono" />
+                </div>
+                <div class="form-row-2">
+                  <div class="form-row">
+                    <label for="app-name">Full Name</label>
+                    <input id="app-name" type="text" required placeholder="Ada Lovelace" />
+                  </div>
+                  <div class="form-row">
+                    <label for="app-email">Email</label>
+                    <input id="app-email" type="email" required placeholder="ada@events.org" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <label for="app-org">Organisation</label>
+                  <input id="app-org" type="text" required placeholder="Analytical Concerts Ltd" />
+                </div>
+                <div class="form-row">
+                  <label for="app-desc">Event Description</label>
+                  <textarea id="app-desc" rows="2" required placeholder="Tell us about the events you plan to host..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-secondary">Submit Organiser Application</button>
+              </form>
+            </div>
+          </section>
+        </div>
+
+        <section>
+          <h2 style="margin-top: 0;">Your Events</h2>
+          <div id="organiser-events" class="form-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+    <script type="module" src="/js/pages/organiser.js"></script>
+  </body>
+</html>

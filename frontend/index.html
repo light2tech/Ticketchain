@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TicketChain — Fair Blockchain Event Tickets</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="nav-bar">
+        <a href="/index.html" class="brand">
+          <span class="brand-mark">TC</span>
+          <span>TicketChain</span>
+        </a>
+        <div class="nav-links">
+          <a href="/index.html" class="active">Events</a>
+          <a href="/market.html">Resale Market</a>
+          <a href="/my-tickets.html">My Tickets</a>
+          <a href="/organiser.html">Organiser</a>
+          <a href="/scan.html">Gate Scan</a>
+          <a href="/admin.html">Admin</a>
+        </div>
+        <div class="wallet-area">
+          <span id="wallet-address" class="wallet-pill hidden"></span>
+          <button id="connect-wallet-btn" class="btn btn-primary btn-sm" type="button">Connect Wallet</button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+      <div id="network-banner" class="banner banner-warn hidden"></div>
+
+      <section class="page-head">
+        <div>
+          <h1>Upcoming Events</h1>
+          <p class="subtitle">On-chain ERC-721 tickets with enforced price caps, deadlines, and organiser royalties.</p>
+        </div>
+        <a href="/market.html" class="btn btn-secondary">Browse Resale Market</a>
+      </section>
+
+      <div id="events-error" class="banner banner-error hidden"></div>
+      <section id="events-grid" class="grid"></section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+    <script type="module" src="/js/pages/index.js"></script>
+  </body>
+</html>

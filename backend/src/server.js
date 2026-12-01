@@ -1,0 +1,137 @@
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import express from "express";
+import { config, loadContractsConfig } from "./config.js";
+import "./db.js";
+import { createIndexer } from "./indexer.js";
+import { createAuthRouter, createRateLimiter } from "./routes/auth.js";
+import {
+  createAdminRouter,
+  createDeployRouter,
+  createOrganiserApplyRouter,
+} from "./routes/admin.js";
+import { createEventsRouter } from "./routes/events.js";
+import { createListingsRouter } from "./routes/listings.js";
+import { createScanRouter } from "./routes/scan.js";
+import { createTicketsRouter } from "./routes/tickets.js";
+
+export function createApp() {
+  const app = express();
+  const indexer = createIndexer();
+
+  app.use(express.json({ limit: "4mb" }));
+
+  // Restrict cross-origin access to configured app origin or local dev hosts
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    const host = req.headers.host;
+    let appOrigin = "";
+    if (process.env.APP_URL) {
+      try {
+        appOrigin = new URL(process.env.APP_URL).origin;
+      } catch {
+        appOrigin = "";
+      }
+    }
+    let allowed = false;
+    if (origin) {
+      try {
+        const parsed = new URL(origin);
+        allowed =
+          parsed.origin === appOrigin ||
+          parsed.host === host ||
+          parsed.hostname === "localhost" ||
+          parsed.hostname === "127.0.0.1";
+      } catch {
+        allowed = false;
+      }
+    }
+    if (allowed && origin) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization"
+      );
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    }
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(204);
+    }
+    return next();
+  });
+
+  app.get("/api/health", (_req, res) => {
+    res.status(200).json({
+      status: "ok",
+      service: "ticketchain-backend",
+      chainId: config.chainId,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get("/api/config", (_req, res) => {
+    const contracts = loadContractsConfig();
+    const deployedChainId = Number(contracts.addresses?.chainId || 0);
+    const envChainConfigured = Boolean(process.env.CHAIN_ID);
+    const chainMismatch =
+      envChainConfigured &&
+      deployedChainId > 0 &&
+      deployedChainId !== Number(config.chainId);
+
+    res.json({
+      chainId: envChainConfigured ? config.chainId : deployedChainId || config.chainId,
+      addresses: chainMismatch ? null : contracts.addresses,
+      deployedChainId: deployedChainId || null,
+      abis: contracts.abis,
+    });
+  });
+
+  const apiWriteLimiter = createRateLimiter({ windowMs: 60_000, max: 60 });
+
+  app.use("/api/auth", apiWriteLimiter, createAuthRouter());
+  app.use("/api/events", createEventsRouter());
+  app.use("/api/tickets", createTicketsRouter());
+  app.use("/api/listings", createListingsRouter());
+  app.use("/api/scan", createScanRouter());
+  app.use("/api/organisers", createOrganiserApplyRouter());
+  app.use("/api/admin", createAdminRouter());
+  app.use("/api/deploy", apiWriteLimiter, createDeployRouter());
+
+  fs.mkdirSync(config.uploadsDir, { recursive: true });
+  app.use("/uploads", express.static(config.uploadsDir));
+
+  if (fs.existsSync(config.frontendDir)) {
+    app.use(
+      express.static(config.frontendDir, {
+        etag: false,
+        lastModified: false,
+        setHeaders: (res) => {
+          res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        },
+      })
+    );
+  }
+
+  return { app, indexer };
+}
+
+const isMain =
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isMain) {
+  const { app, indexer } = createApp();
+  indexer.start(1500);
+
+  const server = app.listen(config.port, "0.0.0.0", () => {
+    console.log(`TicketChain backend listening on http://0.0.0.0:${config.port}`);
+  });
+
+  const shutdown = () => {
+    indexer.stop();
+    server.close(() => process.exit(0));
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
