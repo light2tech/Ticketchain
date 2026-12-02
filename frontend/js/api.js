@@ -1,13 +1,31 @@
 import { API_URL } from "./config.js";
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_URL}${path}`, {
+  const { headers: customHeaders, ...restOptions } = options;
+  const fetchOptions = {
+    ...restOptions,
     headers: {
       "Content-Type": "application/json",
-      ...(options.headers || {}),
+      ...(customHeaders || {}),
     },
-    ...options,
-  });
+  };
+
+  let res;
+  try {
+    res = await fetch(`${API_URL}${path}`, fetchOptions);
+  } catch (err) {
+    // Retry once after brief pause in case the backend was restarting or waking up
+    await new Promise((r) => setTimeout(r, 600));
+    try {
+      res = await fetch(`${API_URL}${path}`, fetchOptions);
+    } catch {
+      throw new Error(
+        err?.message === "Failed to fetch"
+          ? "Unable to reach the TicketChain backend server. Refresh the page and try again."
+          : err?.message || "Network request failed."
+      );
+    }
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

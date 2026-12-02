@@ -163,6 +163,14 @@ document
       let imageMimeType = "";
       if (imageInput.files && imageInput.files[0]) {
         const file = imageInput.files[0];
+        if (file.size > 2 * 1024 * 1024) {
+          renderTxStatus(
+            statusEl,
+            "failed",
+            "Image exceeds 2 MB size limit. Please choose a smaller image."
+          );
+          return;
+        }
         imageBase64 = await readFileAsBase64(file);
         imageMimeType = file.type;
       }

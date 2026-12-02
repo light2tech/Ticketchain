@@ -20,7 +20,7 @@ export function createApp() {
   const app = express();
   const indexer = createIndexer();
 
-  app.use(express.json({ limit: "4mb" }));
+  app.use(express.json({ limit: "6mb" }));
 
   // Restrict cross-origin access to configured app origin or local dev hosts
   app.use((req, res, next) => {
@@ -113,6 +113,16 @@ export function createApp() {
       })
     );
   }
+
+  app.use((err, _req, res, next) => {
+    if (err?.type === "entity.too.large") {
+      return res.status(413).json({ error: "Upload exceeds maximum request size (2 MB image max)." });
+    }
+    if (err instanceof SyntaxError && "body" in err) {
+      return res.status(400).json({ error: "Invalid JSON request body." });
+    }
+    return next(err);
+  });
 
   return { app, indexer };
 }
