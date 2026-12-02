@@ -1,6 +1,7 @@
 {
   "framework": null,
   "buildCommand": "npm run build",
+  "outputDirectory": "frontend",
   "functions": {
     "api/index.js": {
       "includeFiles": "{backend/**,frontend/**,shared/**,contracts/artifacts/**}"
@@ -8,7 +9,15 @@
   },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/uploads/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/favicon.ico",
       "destination": "/api/index.js"
     }
   ]
