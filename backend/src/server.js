@@ -62,6 +62,14 @@ export function createApp() {
     return next();
   });
 
+  app.get("/favicon.ico", (_req, res) => {
+    res.setHeader("Content-Type", "image/svg+xml");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.status(200).send(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#6366f1"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-weight="800" font-size="28">TC</text></svg>'
+    );
+  });
+
   app.get("/api/health", (_req, res) => {
     res.status(200).json({
       status: "ok",

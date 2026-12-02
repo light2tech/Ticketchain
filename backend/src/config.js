@@ -35,6 +35,8 @@ export function loadContractsConfig() {
   };
 }
 
+const isVercel = Boolean(process.env.VERCEL);
+
 export const config = {
   rootDir: ROOT_DIR,
   port: Number(process.env.PORT || 3000),
@@ -43,6 +45,10 @@ export const config = {
   scannerPrivateKey: process.env.SCANNER_PRIVATE_KEY || "",
   frontendDir: path.join(ROOT_DIR, "frontend"),
   sharedDir: path.join(ROOT_DIR, "shared"),
-  uploadsDir: path.join(ROOT_DIR, "backend", "uploads"),
-  dbPath: path.join(ROOT_DIR, "backend", "ticketchain.db"),
+  uploadsDir: isVercel
+    ? "/tmp/ticketchain-uploads"
+    : path.join(ROOT_DIR, "backend", "uploads"),
+  dbPath: isVercel
+    ? "/tmp/ticketchain.db"
+    : path.join(ROOT_DIR, "backend", "ticketchain.db"),
 };
