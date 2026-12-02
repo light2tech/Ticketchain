@@ -578,7 +578,8 @@ export function createDeployRouter() {
         updatedAt: new Date().toISOString(),
       };
 
-      const abisDir = path.join(config.sharedDir, "abis");
+      const targetSharedDir = config.runtimeSharedDir || config.sharedDir;
+      const abisDir = path.join(targetSharedDir, "abis");
       fs.mkdirSync(abisDir, { recursive: true });
       fs.writeFileSync(
         path.join(abisDir, "EventTicket.json"),
@@ -589,7 +590,7 @@ export function createDeployRouter() {
         JSON.stringify(marketplace.abi, null, 2)
       );
       fs.writeFileSync(
-        path.join(config.sharedDir, "addresses.json"),
+        path.join(targetSharedDir, "addresses.json"),
         JSON.stringify(addresses, null, 2)
       );
 

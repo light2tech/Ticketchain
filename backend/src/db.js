@@ -1,13 +1,34 @@
 import fs from "node:fs";
 import path from "node:path";
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import { config } from "./config.js";
 
 fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
 fs.mkdirSync(config.uploadsDir, { recursive: true });
 
 export function openDatabase(dbPath = config.dbPath) {
-  const db = new Database(dbPath);
+  const db = new DatabaseSync(dbPath);
+  db.pragma = (pragmaSql) => {
+    db.exec(`PRAGMA ${pragmaSql};`);
+  };
+  db.transaction = (fn) => {
+    return (...args) => {
+      db.exec("BEGIN IMMEDIATE;");
+      try {
+        const result = fn(...args);
+        db.exec("COMMIT;");
+        return result;
+      } catch (err) {
+        try {
+          db.exec("ROLLBACK;");
+        } catch {
+          // ignore rollback error
+        }
+        throw err;
+      }
+    };
+  };
+
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
 

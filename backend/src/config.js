@@ -16,15 +16,32 @@ function readJsonIfExists(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
 
+const isServerless = Boolean(
+  process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+const RUNTIME_SHARED_DIR = isServerless
+  ? "/tmp/ticketchain-shared"
+  : path.join(ROOT_DIR, "shared");
+
 export function loadContractsConfig() {
   const sharedDir = path.join(ROOT_DIR, "shared");
-  const addresses = readJsonIfExists(path.join(sharedDir, "addresses.json"));
-  const eventTicketAbi = readJsonIfExists(
-    path.join(sharedDir, "abis", "EventTicket.json")
-  );
-  const ticketMarketplaceAbi = readJsonIfExists(
-    path.join(sharedDir, "abis", "TicketMarketplace.json")
-  );
+  const addresses =
+    (isServerless
+      ? readJsonIfExists(path.join(RUNTIME_SHARED_DIR, "addresses.json"))
+      : null) || readJsonIfExists(path.join(sharedDir, "addresses.json"));
+  const eventTicketAbi =
+    (isServerless
+      ? readJsonIfExists(path.join(RUNTIME_SHARED_DIR, "abis", "EventTicket.json"))
+      : null) || readJsonIfExists(path.join(sharedDir, "abis", "EventTicket.json"));
+  const ticketMarketplaceAbi =
+    (isServerless
+      ? readJsonIfExists(
+          path.join(RUNTIME_SHARED_DIR, "abis", "TicketMarketplace.json")
+        )
+      : null) ||
+    readJsonIfExists(path.join(sharedDir, "abis", "TicketMarketplace.json"));
 
   return {
     addresses,
@@ -35,8 +52,6 @@ export function loadContractsConfig() {
   };
 }
 
-const isVercel = Boolean(process.env.VERCEL);
-
 export const config = {
   rootDir: ROOT_DIR,
   port: Number(process.env.PORT || 3000),
@@ -45,10 +60,11 @@ export const config = {
   scannerPrivateKey: process.env.SCANNER_PRIVATE_KEY || "",
   frontendDir: path.join(ROOT_DIR, "frontend"),
   sharedDir: path.join(ROOT_DIR, "shared"),
-  uploadsDir: isVercel
+  runtimeSharedDir: RUNTIME_SHARED_DIR,
+  uploadsDir: isServerless
     ? "/tmp/ticketchain-uploads"
     : path.join(ROOT_DIR, "backend", "uploads"),
-  dbPath: isVercel
+  dbPath: isServerless
     ? "/tmp/ticketchain.db"
     : path.join(ROOT_DIR, "backend", "ticketchain.db"),
 };

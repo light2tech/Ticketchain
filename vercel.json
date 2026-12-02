@@ -1,4 +1,6 @@
 {
+  "framework": null,
+  "buildCommand": "npm run build",
   "functions": {
     "api/index.js": {
       "includeFiles": "{backend/**,frontend/**,shared/**,contracts/artifacts/**}"
