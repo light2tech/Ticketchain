@@ -164,11 +164,41 @@ export function openDatabase(dbPath = config.dbPath) {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS accounts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL UNIQUE,
+      full_name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      wallet_address TEXT DEFAULT '',
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS account_sessions (
+      token TEXT PRIMARY KEY,
+      account_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS account_tracked_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      event_id INTEGER NOT NULL,
+      note TEXT DEFAULT '',
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(account_id, event_id),
+      FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_tickets_owner ON tickets(owner);
     CREATE INDEX IF NOT EXISTS idx_tickets_event ON tickets(event_id);
     CREATE INDEX IF NOT EXISTS idx_listings_event_active ON listings(event_id, active);
     CREATE INDEX IF NOT EXISTS idx_user_purchases_key_event ON user_purchases(user_key, event_id);
     CREATE INDEX IF NOT EXISTS idx_org_apps_status ON organiser_applications(status);
+    CREATE INDEX IF NOT EXISTS idx_account_sessions_account ON account_sessions(account_id);
+    CREATE INDEX IF NOT EXISTS idx_account_tracked_account ON account_tracked_events(account_id);
   `);
 
   // Safe migrations for existing databases created prior to Phase 7

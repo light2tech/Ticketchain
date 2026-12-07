@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Account — TicketChain</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="nav-bar">
+        <a href="/index.html" class="brand">
+          <span class="brand-mark">TC</span>
+          <span>TicketChain</span>
+        </a>
+        <div class="nav-links">
+          <a href="/index.html">Events</a>
+          <a href="/market.html">Resale Market</a>
+          <a href="/my-tickets.html">My Tickets</a>
+          <a href="/organiser.html">Organiser</a>
+          <a href="/scan.html">Gate Scan</a>
+          <a href="/admin.html">Admin</a>
+          <a href="/account.html" class="active">Account</a>
+        </div>
+        <div class="wallet-area">
+          <span id="wallet-address" class="wallet-pill hidden"></span>
+          <button id="connect-wallet-btn" class="btn btn-primary btn-sm" type="button">Connect Wallet</button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+      <div id="network-banner" class="banner banner-warn hidden"></div>
+      <div id="account-status" class="banner hidden"></div>
+
+      <!-- Signed-out Login / Register View -->
+      <section id="auth-view" class="two-col" style="margin-top: 1rem;">
+        <div class="card">
+          <div class="card-body" style="padding: 1.5rem;">
+            <p style="margin: 0 0 0.75rem;"><a href="/index.html" class="muted">&larr; Back to TicketChain Home</a></p>
+            <h1 style="margin: 0 0 0.5rem; font-size: clamp(1.5rem, 3vw, 2rem);">Your TicketChain Event Tracker</h1>
+            <p class="muted" style="margin: 0 0 1.25rem;">
+              Create an account or sign in to monitor your created events, primary sales, royalties, ticket holdings, resale listings, and bookmarked events from any device.
+            </p>
+            <div class="meta-list">
+              <div class="meta-row">
+                <span class="muted">Organiser Metrics</span>
+                <span>Sold supply, primary revenue &amp; resale royalties</span>
+              </div>
+              <div class="meta-row">
+                <span class="muted">Fan Holdings</span>
+                <span>Owned tickets, resale listings &amp; check-in status</span>
+              </div>
+              <div class="meta-row">
+                <span class="muted">Watchlist</span>
+                <span>Bookmark any event with personal notes</span>
+              </div>
+              <div class="meta-row">
+                <span class="muted">Activity History</span>
+                <span>Full ledger across mints, listings &amp; resales</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body" style="padding: 1.5rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.15rem; flex-wrap: wrap;">
+              <div class="segmented-tabs" role="tablist" aria-label="Account authentication">
+                <button id="tab-login" type="button" class="segmented-tab active" role="tab" aria-selected="true">Sign In</button>
+                <button id="tab-register" type="button" class="segmented-tab" role="tab" aria-selected="false">Create Account</button>
+              </div>
+            </div>
+
+            <!-- Login Form -->
+            <form id="login-form" class="form-grid">
+              <div class="form-row">
+                <label for="login-email">Email Address</label>
+                <input id="login-email" type="email" autocomplete="email" required placeholder="you@example.com" />
+              </div>
+              <div class="form-row">
+                <label for="login-password">Password</label>
+                <input id="login-password" type="password" autocomplete="current-password" required placeholder="Enter your password" />
+              </div>
+              <button id="login-submit-btn" type="submit" class="btn btn-primary">Sign In</button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" class="form-grid hidden">
+              <div class="form-row">
+                <label for="reg-name">Full Name</label>
+                <input id="reg-name" type="text" autocomplete="name" required minlength="2" maxlength="100" placeholder="Ada Lovelace" />
+              </div>
+              <div class="form-row">
+                <label for="reg-email">Email Address</label>
+                <input id="reg-email" type="email" autocomplete="email" required placeholder="you@example.com" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-row">
+                  <label for="reg-password">Password</label>
+                  <input id="reg-password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters" />
+                </div>
+                <div class="form-row">
+                  <label for="reg-confirm">Confirm Password</label>
+                  <input id="reg-confirm" type="password" autocomplete="new-password" required minlength="8" placeholder="Re-enter password" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                  <label for="reg-wallet">Wallet Address (optional)</label>
+                  <button id="reg-use-wallet-btn" type="button" class="btn btn-secondary btn-sm">Use Connected Wallet</button>
+                </div>
+                <input id="reg-wallet" type="text" class="mono" placeholder="0x... (link anytime to sync on-chain events)" />
+              </div>
+              <button id="register-submit-btn" type="submit" class="btn btn-primary">Create Account</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Signed-in Event Tracking Dashboard -->
+      <section id="dashboard-view" class="form-grid hidden" style="gap: 1.35rem;">
+        <div class="page-head" style="margin-bottom: 0;">
+          <div>
+            <h1 id="account-heading">My Event Tracker</h1>
+            <p id="account-subheading" class="subtitle"></p>
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button id="refresh-dashboard-btn" type="button" class="btn btn-secondary btn-sm">Refresh Data</button>
+            <button id="logout-btn" type="button" class="btn btn-danger btn-sm">Sign Out</button>
+          </div>
+        </div>
+
+        <!-- Linked Wallet Settings -->
+        <section class="card">
+          <div class="card-body">
+            <form id="wallet-link-form" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem;">
+              <div class="form-row" style="flex: 1; min-width: 240px;">
+                <label for="account-wallet-input">Tracked Wallet Address (syncs your created events, tickets &amp; resale listings)</label>
+                <input id="account-wallet-input" type="text" class="mono" placeholder="0x... (optional)" />
+              </div>
+              <button id="fill-connected-wallet-btn" type="button" class="btn btn-secondary btn-sm">Use Connected Wallet</button>
+              <button id="save-wallet-btn" type="submit" class="btn btn-primary btn-sm">Save Wallet</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- Summary KPI Strip -->
+        <section id="dashboard-kpis" class="kpi-strip"></section>
+
+        <!-- Filter + Quick Track Event -->
+        <section class="card">
+          <div class="card-body">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem;">
+              <form id="track-event-form" style="display: flex; flex-wrap: wrap; gap: 0.65rem; flex: 2; min-width: 280px; align-items: flex-end;">
+                <div class="form-row" style="flex: 1; min-width: 190px;">
+                  <label for="track-event-select">Track Published Event</label>
+                  <select id="track-event-select" required>
+                    <option value="">Select an event...</option>
+                  </select>
+                </div>
+                <div class="form-row" style="flex: 1; min-width: 180px;">
+                  <label for="track-event-note">Personal Note (optional)</label>
+                  <input id="track-event-note" type="text" maxlength="300" placeholder="e.g. Target VIP tickets" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Track Event</button>
+              </form>
+
+              <div class="form-row" style="flex: 1; min-width: 210px;">
+                <label for="dashboard-search">Filter Event Data</label>
+                <input id="dashboard-search" type="search" placeholder="Search event, token ID, or status..." />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Watchlisted / Tracked Events -->
+        <section class="card">
+          <div class="card-body">
+            <h2 class="card-title">Tracked Events Watchlist</h2>
+            <div id="tracked-events-list" class="grid" style="margin-top: 0.75rem;"></div>
+          </div>
+        </section>
+
+        <!-- Created Events (Organiser) -->
+        <section class="card">
+          <div class="card-body">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+              <h2 class="card-title" style="margin: 0;">My Created Events</h2>
+              <a href="/organiser.html" class="btn btn-secondary btn-sm">Open Organiser Portal</a>
+            </div>
+            <div id="created-events-list" class="grid"></div>
+          </div>
+        </section>
+
+        <!-- Tickets & Resale Listings -->
+        <div class="two-col">
+          <section class="card">
+            <div class="card-body">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+                <h2 class="card-title" style="margin: 0;">My Tickets</h2>
+                <a href="/my-tickets.html" class="btn btn-secondary btn-sm">Manage &amp; QR</a>
+              </div>
+              <div id="owned-tickets-list" class="form-grid"></div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-body">
+              <h2 class="card-title">Organiser Applications</h2>
+              <div id="account-applications-list" class="form-grid" style="margin-top: 0.75rem;"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Transaction Ledger -->
+        <section class="card">
+          <div class="card-body">
+            <h2 class="card-title">Event Activity Ledger</h2>
+            <div id="account-ledger" style="margin-top: 0.75rem;"></div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <script src="/runtime-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+    <script type="module" src="/js/pages/account.js"></script>
+  </body>
+</html>

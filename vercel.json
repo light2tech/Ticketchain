@@ -17,6 +17,10 @@
       "destination": "/api/index.js"
     },
     {
+      "source": "/runtime-config.js",
+      "destination": "/api/index.js"
+    },
+    {
       "source": "/favicon.ico",
       "destination": "/api/index.js"
     }

@@ -226,10 +226,24 @@ export async function runTx(statusEl, sendFn, { contracts = [], onConfirmed } = 
   }
 }
 
+export async function syncNavbarAuth() {
+  try {
+    const res = await api.getAccountMe();
+    const authed = Boolean(res?.account);
+    document.body.classList.toggle("is-authenticated", authed);
+    return res?.account || null;
+  } catch {
+    document.body.classList.remove("is-authenticated");
+    return null;
+  }
+}
+
 export async function initWalletUI({ onUpdate } = {}) {
   const connectBtn = document.getElementById("connect-wallet-btn");
   const walletLabel = document.getElementById("wallet-address");
   const networkBanner = document.getElementById("network-banner");
+
+  syncNavbarAuth();
 
   async function refresh() {
     const state = await getWalletState();

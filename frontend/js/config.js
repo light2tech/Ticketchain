@@ -1,4 +1,19 @@
-export const API_URL = "";
+function resolveApiUrl() {
+  const raw =
+    typeof window !== "undefined" ? window.__TICKETCHAIN_CONFIG__?.apiUrl || "" : "";
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.href.replace(/\/+$/, "");
+    }
+  } catch {
+    // ignore malformed runtime apiUrl
+  }
+  return "";
+}
+
+export const API_URL = resolveApiUrl();
 
 let cachedConfig = null;
 

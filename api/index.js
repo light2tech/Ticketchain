@@ -13,7 +13,8 @@ export default async function handler(req, res) {
       url.startsWith("/api/events") ||
       url.startsWith("/api/tickets") ||
       url.startsWith("/api/listings") ||
-      url.startsWith("/api/admin")
+      url.startsWith("/api/admin") ||
+      url.startsWith("/api/account/dashboard")
     ) {
       const now = Date.now();
       if (now - lastSyncAt > 3000) {

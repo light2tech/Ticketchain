@@ -5,6 +5,7 @@ import express from "express";
 import { config, loadContractsConfig } from "./config.js";
 import "./db.js";
 import { createIndexer } from "./indexer.js";
+import { createAccountRouter } from "./routes/account.js";
 import { createAuthRouter, createRateLimiter } from "./routes/auth.js";
 import {
   createAdminRouter,
@@ -49,17 +50,38 @@ export function createApp() {
     }
     if (allowed && origin) {
       res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Vary", "Origin");
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "Content-Type, Authorization"
+        "Content-Type, Authorization, X-Requested-With"
       );
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     }
     if (req.method === "OPTIONS") {
       return res.sendStatus(204);
     }
     return next();
+  });
+
+  app.get("/runtime-config.js", (_req, res) => {
+    const rawApiUrl = String(
+      process.env.BACKEND_API_URL || process.env.SUPABASE_FUNCTIONS_URL || ""
+    ).trim();
+    let apiUrl = "";
+    if (rawApiUrl) {
+      try {
+        const parsed = new URL(rawApiUrl);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          apiUrl = parsed.href.replace(/\/+$/, "");
+        }
+      } catch {
+        apiUrl = "";
+      }
+    }
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).send(`window.__TICKETCHAIN_CONFIG__ = ${JSON.stringify({ apiUrl })};`);
   });
 
   app.get("/favicon.ico", (_req, res) => {
@@ -99,6 +121,7 @@ export function createApp() {
   const apiWriteLimiter = createRateLimiter({ windowMs: 60_000, max: 60 });
 
   app.use("/api/auth", apiWriteLimiter, createAuthRouter());
+  app.use("/api/account", createAccountRouter());
   app.use("/api/events", createEventsRouter());
   app.use("/api/tickets", createTicketsRouter());
   app.use("/api/listings", createListingsRouter());

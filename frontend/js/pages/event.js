@@ -21,6 +21,8 @@ let currentEvent = null;
 let authToken = null;
 let userProfile = null;
 let currentCaptcha = null;
+let accountProfile = null;
+let trackedEventIds = new Set();
 
 async function syncVerificationState() {
   if (!walletState?.address || !walletState?.signer) {
@@ -65,6 +67,17 @@ async function refreshCaptcha() {
   }
 }
 
+async function syncAccountState() {
+  try {
+    const res = await api.getAccountMe();
+    accountProfile = res.account || null;
+    trackedEventIds = new Set((res.trackedEventIds || []).map((id) => Number(id)));
+  } catch {
+    accountProfile = null;
+    trackedEventIds = new Set();
+  }
+}
+
 async function loadEvent() {
   const container = document.getElementById("event-detail");
   const params = new URLSearchParams(window.location.search);
@@ -78,7 +91,7 @@ async function loadEvent() {
   try {
     const { event } = await api.getEvent(eventId);
     currentEvent = event;
-    await syncVerificationState();
+    await Promise.all([syncVerificationState(), syncAccountState()]);
     renderEvent();
     await refreshCaptcha();
   } catch (err) {
@@ -110,6 +123,16 @@ function renderEvent() {
             <div class="meta-row"><span class="muted">Organiser</span><span class="mono">${escapeHtml(shortAddress(ev.organiser))}</span></div>
             <div class="meta-row"><span class="muted">Event Date</span><span>${escapeHtml(formatDate(ev.eventDate))}</span></div>
             <div class="meta-row"><span class="muted">Remaining Supply</span><strong>${ev.remaining} / ${ev.supply}</strong></div>
+          </div>
+          <div style="display: flex; gap: 0.6rem; align-items: center; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--border); flex-wrap: wrap;">
+            ${
+              accountProfile
+                ? `<button id="toggle-track-btn" type="button" class="btn ${trackedEventIds.has(Number(ev.eventId)) ? "btn-accent" : "btn-secondary"} btn-sm">
+                    ${trackedEventIds.has(Number(ev.eventId)) ? "Tracking Event (Remove)" : "Track Event in Account"}
+                  </button>
+                  <a href="/account.html" class="btn btn-secondary btn-sm">Open Event Tracker</a>`
+                : `<a href="/account.html" class="btn btn-secondary btn-sm">Sign In to Track Event</a>`
+            }
           </div>
         </div>
       </article>
@@ -202,6 +225,32 @@ function renderEvent() {
   document
     .getElementById("refresh-captcha-btn")
     ?.addEventListener("click", refreshCaptcha);
+
+  document
+    .getElementById("toggle-track-btn")
+    ?.addEventListener("click", async () => {
+      const statusEl = document.getElementById("tx-status");
+      const btn = document.getElementById("toggle-track-btn");
+      const eventId = Number(ev.eventId);
+      const isTracked = trackedEventIds.has(eventId);
+      if (btn) btn.disabled = true;
+      try {
+        if (isTracked) {
+          await api.untrackEvent(eventId);
+          trackedEventIds.delete(eventId);
+          renderTxStatus(statusEl, "confirmed", `Removed "${ev.name}" from your tracked watchlist.`);
+        } else {
+          await api.trackEvent(eventId, "");
+          trackedEventIds.add(eventId);
+          renderTxStatus(statusEl, "confirmed", `Added "${ev.name}" to your Account Event Tracker.`);
+        }
+        renderEvent();
+        await refreshCaptcha();
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        renderTxStatus(statusEl, "failed", err.message || "Failed to update event tracking.");
+      }
+    });
 
   document
     .getElementById("send-code-btn")

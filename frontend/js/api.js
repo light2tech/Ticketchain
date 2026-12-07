@@ -3,9 +3,11 @@ import { API_URL } from "./config.js";
 async function request(path, options = {}) {
   const { headers: customHeaders, ...restOptions } = options;
   const fetchOptions = {
+    credentials: API_URL ? "include" : "same-origin",
     ...restOptions,
     headers: {
       "Content-Type": "application/json",
+      "X-Requested-With": "XMLHttpRequest",
       ...(customHeaders || {}),
     },
   };
@@ -157,6 +159,54 @@ export const api = {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
+    });
+  },
+  registerAccount(payload) {
+    return request("/api/account/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  loginAccount(payload) {
+    return request("/api/account/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  logoutAccount(token = "") {
+    return request("/api/account/logout", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  getAccountMe(token = "") {
+    return request("/api/account/me", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  updateAccountWallet(walletAddress, token = "") {
+    return request("/api/account/wallet", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: JSON.stringify({ walletAddress }),
+    });
+  },
+  getAccountDashboard(token = "") {
+    return request("/api/account/dashboard", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  trackEvent(eventId, note = "", token = "") {
+    return request("/api/account/tracked-events", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: JSON.stringify({ eventId, note }),
+    });
+  },
+  untrackEvent(eventId, token = "") {
+    return request(`/api/account/tracked-events/${encodeURIComponent(eventId)}`, {
+      method: "DELETE",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
   },
 };

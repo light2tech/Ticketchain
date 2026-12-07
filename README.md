@@ -5,8 +5,9 @@ Blockchain event ticket and resale platform built with Solidity (OpenZeppelin v5
 ## Repository Layout
 
 - `contracts/` — Solidity smart contracts (`EventTicket.sol`, `TicketMarketplace.sol`), Hardhat config, deployment scripts, and Mocha/Chai tests.
-- `backend/` — Express API server, SQLite database (`better-sqlite3`), chain indexer (`ethers` v6), anti-bot checks, admin routes, and gate scanner relayer.
-- `frontend/` — Plain HTML, CSS, and vanilla JS (ES modules) frontend (`index.html`, `event.html`, `my-tickets.html`, `market.html`, `organiser.html`, `scan.html`, `admin.html`).
+- `backend/` — Express API server, built-in `node:sqlite` + Supabase database layer, chain indexer (`ethers` v6), anti-bot checks, account auth/tracker, admin routes, and gate scanner relayer.
+- `frontend/` — Plain HTML, CSS, and vanilla JS (ES modules) frontend (`index.html`, `event.html`, `my-tickets.html`, `market.html`, `organiser.html`, `scan.html`, `admin.html`, `account.html`).
+- `supabase/` — PostgreSQL schema with Row Level Security (`supabase/schema.sql`) and Supabase Edge Function API (`supabase/functions/api/index.ts`).
 - `shared/` — Generated contract ABIs (`shared/abis/`) and deployed addresses (`shared/addresses.json`).
 - `SECURITY.md` — Threat model, role/key custody model, security audit summary, and emergency pause runbook.
 
@@ -24,6 +25,9 @@ Copy `.env.example` to `.env` in the repository root and configure:
 - `POLYGONSCAN_API_KEY` — Polygonscan API key for Polygon Amoy contract verification
 - `CAPTCHA_SECRET` / `CAPTCHA_SITE_KEY` / `CAPTCHA_VERIFY_URL` — Optional Turnstile/hCaptcha/reCAPTCHA config (defaults to built-in HMAC one-time challenge when omitted)
 - `PORT` — Backend HTTP port (default `3000`)
+- `APP_URL` — Public frontend origin for CORS (e.g. `https://your-app.vercel.app`)
+- `SUPABASE_URL` / `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) — Enables Supabase persistence for account sessions, tracked events, and hosted APIs
+- `SUPABASE_FUNCTIONS_URL` (or `BACKEND_API_URL`) — Optional external Supabase Edge Function URL (e.g. `https://<project-ref>.supabase.co/functions/v1/api`) served via `/runtime-config.js`
 
 ## Setup & Commands
 
@@ -84,3 +88,14 @@ curl http://localhost:3000/api/health
 2. **Anti-Bot Primary Purchase (`/event.html`)**: Fans connect a wallet, complete email or phone verification (one verified contact per account across wallets), solve the CAPTCHA, and call `buyTicket()` within the on-chain and cross-wallet `maxPerWallet` quota.
 3. **Rule-Enforced Resale (`/my-tickets.html` & `/market.html`)**: Ticket holders can list unused tickets up to `facePrice * maxResaleBps / 10000` before `resaleDeadline`. Resale purchases atomically pay seller, organiser royalty, and platform fee (hard-capped at 500 bps).
 4. **Rotating QR Gate Check-In (`/scan.html`)**: `/my-tickets.html` refreshes a signed QR payload every 30 seconds; `/scan.html` verifies signature ownership and freshness (<45s) and marks valid tickets used on-chain via the scanner relayer.
+5. **Account Login, Registration & Event Tracker (`/account.html`)**: Users register or sign in with email and password, link an EVM wallet address, bookmark/track events from `/event.html` or `/account.html`, and review created event earnings, owned tickets, resale listings, applications, and activity history across logins.
+
+## Supabase Backend Hosting
+
+1. Create a Supabase project and run `supabase/schema.sql` in the **SQL Editor** to create all tables, indexes, Row Level Security locks, and the `ticketchain-uploads` Storage bucket.
+2. To deploy the standalone Supabase Edge Function API:
+   ```bash
+   supabase functions deploy api --no-verify-jwt
+   supabase secrets set SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service-role-key> RPC_URL=<rpc-url> CHAIN_ID=11155111 APP_URL=https://<your-vercel-app>
+   ```
+3. Set `SUPABASE_FUNCTIONS_URL=https://<ref>.supabase.co/functions/v1/api` (or set `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` directly in your Vercel/Node backend env vars).

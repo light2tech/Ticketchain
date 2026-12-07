@@ -3,46 +3,286 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TicketChain — Fair Blockchain Event Tickets</title>
+    <title>TicketChain — Fair Event Tickets Without Scalper Markups</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    />
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
   <body>
     <header class="site-header">
       <nav class="nav-bar">
-        <a href="/index.html" class="brand">
+        <a href="/index.html" class="brand" style="white-space: nowrap; flex-shrink: 0;">
           <span class="brand-mark">TC</span>
           <span>TicketChain</span>
         </a>
         <div class="nav-links">
-          <a href="/index.html" class="active">Events</a>
+          <a href="#events-section">Events</a>
           <a href="/market.html">Resale Market</a>
           <a href="/my-tickets.html">My Tickets</a>
           <a href="/organiser.html">Organiser</a>
-          <a href="/scan.html">Gate Scan</a>
-          <a href="/admin.html">Admin</a>
+          <a href="/account.html">Account</a>
         </div>
-        <div class="wallet-area">
+        <div class="wallet-area" style="flex-shrink: 0;">
           <span id="wallet-address" class="wallet-pill hidden"></span>
-          <button id="connect-wallet-btn" class="btn btn-primary btn-sm" type="button">Connect Wallet</button>
+          <button id="connect-wallet-btn" class="btn btn-secondary btn-sm" type="button" style="white-space: nowrap;">Connect Wallet</button>
         </div>
       </nav>
     </header>
 
-    <main class="container">
+    <main class="landing-container">
       <div id="network-banner" class="banner banner-warn hidden"></div>
 
-      <section class="page-head">
-        <div>
-          <h1>Upcoming Events</h1>
-          <p class="subtitle">On-chain ERC-721 tickets with enforced price caps, deadlines, and organiser royalties.</p>
+      <!-- Hero Split -->
+      <section class="hero-split">
+        <div class="hero-copy">
+          <h1 class="hero-title">Fair event tickets without scalper markups.</h1>
+          <p class="hero-lead">
+            Buy primary passes at face value, resell strictly under organiser price caps, and track every event, ticket, and royalty from a single account.
+          </p>
+
+          <div id="hero-cta-group" class="hero-actions">
+            <a href="#auth-portal" id="hero-signup-btn" class="btn btn-primary">Create Free Account</a>
+            <a href="#auth-portal" id="hero-login-btn" class="btn btn-secondary">Sign In</a>
+            <a href="#events-section" class="btn btn-secondary">Browse Events</a>
+          </div>
+
+          <div class="inline-meta">
+            <span>ERC-721 ticket custody</span>
+            <span aria-hidden="true">·</span>
+            <span>On-chain resale price caps</span>
+            <span aria-hidden="true">·</span>
+            <span>Rotating 30s gate QR passes</span>
+          </div>
         </div>
-        <a href="/market.html" class="btn btn-secondary">Browse Resale Market</a>
+
+        <div class="hero-visual">
+          <img
+            src="/assets/images/hero_concert_stage.jpg"
+            alt="Architectural concert hall lit in warm amber and cobalt before doors open"
+            referrerpolicy="no-referrer"
+            onerror="this.style.display='none'"
+          />
+          <div class="hero-visual-caption">
+            <span>Primary drops, capped resale &amp; live gate check-in</span>
+            <span class="mono">Sepolia / EVM</span>
+          </div>
+        </div>
       </section>
 
-      <div id="events-error" class="banner banner-error hidden"></div>
-      <section id="events-grid" class="grid"></section>
+      <!-- How TicketChain Works (Bento Grid) -->
+      <section class="landing-section" id="how-it-works">
+        <div class="section-head">
+          <div>
+            <h2>Built for fans and event organisers</h2>
+            <p class="subtitle">Every ticket rule is enforced in smart contracts and synced to your personal account tracker.</p>
+          </div>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-wide bento-card-media">
+            <div class="card-body" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: center;">
+              <div class="bento-index">01. Verified Primary Drops &amp; Capped Resale</div>
+              <h3 class="card-title" style="font-size: 1.3rem;">Face-value rules that hold after checkout</h3>
+              <p class="muted" style="margin: 0.5rem 0 1rem; line-height: 1.6;">
+                Organisers set supply, per-wallet limits, resale ceilings, and resale deadlines on-chain. Every secondary trade settles seller payout, organiser royalties, and platform fees atomically.
+              </p>
+              <div class="inline-meta">
+                <span>Anti-bot contact check</span>
+                <span aria-hidden="true">·</span>
+                <span>Automatic royalty splits</span>
+                <span aria-hidden="true">·</span>
+                <span>Hard-capped platform fee</span>
+              </div>
+            </div>
+            <div class="bento-media-wrap">
+              <img
+                src="/assets/images/ticket_checkin_gate.jpg"
+                alt="Modern venue entrance hall with minimalist brushed steel check-in pedestals"
+                referrerpolicy="no-referrer"
+                onerror="this.style.display='none'"
+              />
+            </div>
+          </article>
+
+          <article class="bento-card">
+            <div class="card-body" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between; height: 100%;">
+              <div>
+                <div class="bento-index">02. Rotating Gate Check-In</div>
+                <h3 class="card-title" style="font-size: 1.18rem;">Screenshot-proof entry passes</h3>
+                <p class="muted" style="margin: 0.5rem 0 0; line-height: 1.6;">
+                  Ticket holders generate signed QR payloads that refresh every 30 seconds and expire after 45 seconds. Once scanned at the gate, the ticket is marked used on-chain so it cannot be reused or resold.
+                </p>
+              </div>
+              <div style="margin-top: 1.25rem;">
+                <a href="/scan.html" class="btn btn-secondary btn-sm">Open Gate Scanner</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="bento-card">
+            <div class="card-body" style="padding: 1.5rem;">
+              <div class="bento-index">03. Persistent Event Tracker</div>
+              <h3 class="card-title" style="font-size: 1.18rem;">Watchlists, tickets &amp; earnings in one view</h3>
+              <p class="muted" style="margin: 0.5rem 0 0; line-height: 1.6;">
+                Sign in from any device to bookmark upcoming shows with notes, monitor ticket sales and royalties for your linked wallet, and review your full activity ledger.
+              </p>
+            </div>
+          </article>
+
+          <article class="bento-card bento-wide">
+            <div class="card-body" style="padding: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem;">
+              <div style="max-width: 58ch;">
+                <div class="bento-index">04. Organiser &amp; Admin Workflows</div>
+                <h3 class="card-title" style="font-size: 1.2rem;">Apply, deploy, and manage events end-to-end</h3>
+                <p class="muted" style="margin: 0.45rem 0 0; line-height: 1.6;">
+                  Event hosts can apply for verified organiser status, publish event metadata, and deploy or inspect contracts directly with MetaMask.
+                </p>
+              </div>
+              <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+                <a href="/organiser.html" class="btn btn-secondary btn-sm">Organiser Portal</a>
+                <a href="/admin.html" class="btn btn-secondary btn-sm">Admin Portal</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Live Upcoming Events -->
+      <section class="landing-section" id="events-section">
+        <div class="section-head">
+          <div>
+            <h2>Upcoming Events</h2>
+            <p class="subtitle">Live primary drops and verified secondary resale availability.</p>
+          </div>
+          <a href="/market.html" class="btn btn-secondary btn-sm">Browse Resale Market</a>
+        </div>
+
+        <div id="events-error" class="banner banner-error hidden"></div>
+        <section id="events-grid" class="grid"></section>
+      </section>
+
+      <!-- Direct Sign Up / Log In Conversion Portal -->
+      <section class="landing-section" id="auth-portal">
+        <div class="two-col" style="align-items: start;">
+          <div class="card">
+            <div class="card-body" style="padding: 1.6rem;">
+              <div class="bento-index">Account Access</div>
+              <h2 style="margin: 0 0 0.6rem; font-size: clamp(1.45rem, 2.6vw, 1.95rem); text-wrap: balance;">
+                Sign up or sign in to track your event data
+              </h2>
+              <p class="muted" style="margin: 0 0 1.25rem; line-height: 1.6;">
+                Your TicketChain account stays synced across logins so you can track upcoming events, monitor your tickets and resale listings, and link any EVM wallet address whenever you are ready.
+              </p>
+              <div class="meta-list tabular-nums">
+                <div class="meta-row">
+                  <span class="muted">Event Watchlist</span>
+                  <span>Bookmark events with personal notes</span>
+                </div>
+                <div class="meta-row">
+                  <span class="muted">Organiser Analytics</span>
+                  <span>Track primary revenue &amp; secondary royalties</span>
+                </div>
+                <div class="meta-row">
+                  <span class="muted">Ticket Holdings</span>
+                  <span>Check valid, listed &amp; scanned status anytime</span>
+                </div>
+                <div class="meta-row">
+                  <span class="muted">Activity Ledger</span>
+                  <span>Full mint, listing &amp; resale history</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="auth-portal-card">
+            <div class="card-body" style="padding: 1.6rem;">
+              <div id="landing-auth-status" class="banner hidden"></div>
+
+              <!-- Signed-in shortcut card (hidden when signed out) -->
+              <div id="landing-signedin-panel" class="form-grid hidden">
+                <h3 class="card-title" id="landing-user-name">Signed in</h3>
+                <p class="muted" id="landing-user-meta" style="margin: 0;"></p>
+                <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; margin-top: 0.5rem;">
+                  <a href="/account.html" class="btn btn-primary" style="flex: 1;">Open Event Tracker</a>
+                  <button id="landing-logout-btn" type="button" class="btn btn-danger">Sign Out</button>
+                </div>
+              </div>
+
+              <!-- Signed-out Sign In / Create Account tabs -->
+              <div id="landing-auth-forms">
+                <div style="margin-bottom: 1.15rem;">
+                  <div class="segmented-tabs" role="tablist" aria-label="Landing authentication">
+                    <button id="landing-tab-register" type="button" class="segmented-tab active" role="tab" aria-selected="true">Create Account</button>
+                    <button id="landing-tab-login" type="button" class="segmented-tab" role="tab" aria-selected="false">Sign In</button>
+                  </div>
+                </div>
+
+                <form id="landing-register-form" class="form-grid">
+                  <div class="form-row">
+                    <label for="landing-reg-name">Full Name</label>
+                    <input id="landing-reg-name" type="text" autocomplete="name" required minlength="2" maxlength="100" placeholder="Ada Lovelace" />
+                  </div>
+                  <div class="form-row">
+                    <label for="landing-reg-email">Email Address</label>
+                    <input id="landing-reg-email" type="email" autocomplete="email" required placeholder="you@example.com" />
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-row">
+                      <label for="landing-reg-password">Password</label>
+                      <input id="landing-reg-password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters" />
+                    </div>
+                    <div class="form-row">
+                      <label for="landing-reg-confirm">Confirm Password</label>
+                      <input id="landing-reg-confirm" type="password" autocomplete="new-password" required minlength="8" placeholder="Re-enter password" />
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                      <label for="landing-reg-wallet">Wallet Address (optional)</label>
+                      <button id="landing-use-wallet-btn" type="button" class="btn btn-secondary btn-sm">Use Connected Wallet</button>
+                    </div>
+                    <input id="landing-reg-wallet" type="text" class="mono" placeholder="0x... (optional)" />
+                  </div>
+                  <button id="landing-register-submit" type="submit" class="btn btn-primary">Create Account</button>
+                </form>
+
+                <form id="landing-login-form" class="form-grid hidden">
+                  <div class="form-row">
+                    <label for="landing-login-email">Email Address</label>
+                    <input id="landing-login-email" type="email" autocomplete="email" required placeholder="you@example.com" />
+                  </div>
+                  <div class="form-row">
+                    <label for="landing-login-password">Password</label>
+                    <input id="landing-login-password" type="password" autocomplete="current-password" required placeholder="Enter your password" />
+                  </div>
+                  <button id="landing-login-submit" type="submit" class="btn btn-primary">Sign In</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span class="brand" style="font-size: 1rem;">TicketChain</span>
+        <div class="footer-links">
+          <a href="#events-section">Events</a>
+          <a href="/market.html">Resale Market</a>
+          <a href="/my-tickets.html">My Tickets</a>
+          <a href="/organiser.html">Organiser</a>
+          <a href="/scan.html">Gate Scan</a>
+          <a href="/account.html">Account Tracker</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/runtime-config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
     <script type="module" src="/js/pages/index.js"></script>
   </body>
