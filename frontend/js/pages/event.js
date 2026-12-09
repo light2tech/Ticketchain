@@ -69,9 +69,9 @@ async function refreshCaptcha() {
 
 async function syncAccountState() {
   try {
-    const res = await api.getAccountMe();
-    accountProfile = res.account || null;
-    trackedEventIds = new Set((res.trackedEventIds || []).map((id) => Number(id)));
+    const res = await api.getAccountSession();
+    accountProfile = res?.authenticated ? res.account : null;
+    trackedEventIds = new Set((res?.trackedEventIds || []).map((id) => Number(id)));
   } catch {
     accountProfile = null;
     trackedEventIds = new Set();

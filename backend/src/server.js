@@ -4,6 +4,8 @@ import { pathToFileURL } from "node:url";
 import express from "express";
 import { config, loadContractsConfig } from "./config.js";
 import "./db.js";
+import { ensureDemoSeeded } from "./demo.js";
+import { hasSupabaseConfig } from "./supabase.js";
 import { createIndexer } from "./indexer.js";
 import { createAccountRouter } from "./routes/account.js";
 import { createAuthRouter, createRateLimiter } from "./routes/auth.js";
@@ -20,6 +22,7 @@ import { createTicketsRouter } from "./routes/tickets.js";
 export function createApp() {
   const app = express();
   const indexer = createIndexer();
+  ensureDemoSeeded();
 
   app.use(express.json({ limit: "6mb" }));
 
@@ -96,6 +99,7 @@ export function createApp() {
     res.status(200).json({
       status: "ok",
       service: "ticketchain-backend",
+      database: hasSupabaseConfig() ? "supabase" : "sqlite",
       chainId: config.chainId,
       timestamp: new Date().toISOString(),
     });

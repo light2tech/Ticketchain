@@ -173,9 +173,25 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  loginDemoAccount() {
+    return request("/api/account/demo", {
+      method: "POST",
+    });
+  },
+  resetDemoAccount(token = "") {
+    return request("/api/account/demo/reset", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
   logoutAccount(token = "") {
     return request("/api/account/logout", {
       method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  getAccountSession(token = "") {
+    return request("/api/account/session", {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
   },

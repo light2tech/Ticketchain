@@ -5,6 +5,7 @@ import express from "express";
 import { ethers } from "ethers";
 import { config, loadContractsConfig } from "../config.js";
 import { db } from "../db.js";
+import { ensureDemoSeeded } from "../demo.js";
 import { requireAuth } from "./auth.js";
 
 const ALLOWED_MIME = {
@@ -81,7 +82,8 @@ function enrichEventRow(row) {
 export function createEventsRouter() {
   const router = express.Router();
 
-  router.get("/", (req, res) => {
+  router.get("/", async (req, res) => {
+    await ensureDemoSeeded();
     const organiser = String(req.query.organiser || "").trim().toLowerCase();
     const rows = organiser
       ? db
@@ -98,7 +100,8 @@ export function createEventsRouter() {
     return res.json({ events: rows.map(enrichEventRow) });
   });
 
-  router.get("/:id", (req, res) => {
+  router.get("/:id", async (req, res) => {
+    await ensureDemoSeeded();
     const eventId = Number(req.params.id);
     if (!Number.isInteger(eventId) || eventId <= 0) {
       return res.status(400).json({ error: "Invalid event ID" });

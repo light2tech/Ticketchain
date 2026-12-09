@@ -3,6 +3,7 @@ import express from "express";
 import { ethers } from "ethers";
 import { config, loadContractsConfig } from "../config.js";
 import { db } from "../db.js";
+import { ensureDemoSeeded } from "../demo.js";
 import { createRateLimiter, requireAuth } from "./auth.js";
 
 const CAPTCHA_SECRET =
@@ -76,7 +77,8 @@ export function createTicketsRouter() {
   const router = express.Router();
   const purchaseLimiter = createRateLimiter({ windowMs: 60_000, max: 15 });
 
-  router.get("/", (req, res) => {
+  router.get("/", async (req, res) => {
+    await ensureDemoSeeded();
     const rawOwner = String(req.query.owner || "").trim();
     if (!ethers.isAddress(rawOwner)) {
       return res.status(400).json({ error: "Valid owner address is required" });

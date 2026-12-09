@@ -115,6 +115,22 @@ function renderDashboard(query = "") {
     : `${account.email} · Link a wallet below to track on-chain events and tickets`;
   document.getElementById("account-wallet-input").value = account.walletAddress || "";
 
+  const resetDemoBtn = document.getElementById("reset-demo-btn");
+  const demoBanner = document.getElementById("demo-mode-banner");
+  if (resetDemoBtn) {
+    resetDemoBtn.classList.toggle("hidden", !account.isDemo);
+  }
+  if (demoBanner) {
+    if (account.isDemo) {
+      demoBanner.textContent =
+        "Presentation Demo Mode — Explore Events, Resale Market, and My Tickets from the top navigation bar. Use Reset Demo Data anytime between rehearsals.";
+      demoBanner.classList.remove("hidden");
+    } else {
+      demoBanner.classList.add("hidden");
+      demoBanner.textContent = "";
+    }
+  }
+
   renderKPIs(summary);
   populateAvailableEvents(availableEvents, trackedEvents);
 
@@ -338,6 +354,14 @@ function renderDashboard(query = "") {
 
 async function loadDashboard() {
   try {
+    if (!accountToken) {
+      const session = await api.getAccountSession();
+      if (!session?.authenticated) {
+        dashboardData = null;
+        showAuthView();
+        return;
+      }
+    }
     dashboardData = await api.getAccountDashboard(accountToken);
     showDashboardView();
     renderDashboard(document.getElementById("dashboard-search").value);
@@ -459,6 +483,35 @@ document.getElementById("track-event-form").addEventListener("submit", async (e)
 
 document.getElementById("dashboard-search").addEventListener("input", (e) => {
   renderDashboard(e.target.value);
+});
+
+document.getElementById("account-demo-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await api.loginDemoAccount();
+    accountToken = res.token || "";
+    renderTxStatus(statusEl, "confirmed", "Demo account loaded! Ready for presentation.");
+    await loadDashboard();
+  } catch (err) {
+    renderTxStatus(statusEl, "failed", err.message || "Could not launch demo account.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("reset-demo-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    await api.resetDemoAccount(accountToken);
+    renderTxStatus(statusEl, "confirmed", "Demo events, tickets, listings, and watchlist restored.");
+    await loadDashboard();
+  } catch (err) {
+    renderTxStatus(statusEl, "failed", err.message || "Failed to reset demo data.");
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 document.getElementById("refresh-dashboard-btn").addEventListener("click", async () => {

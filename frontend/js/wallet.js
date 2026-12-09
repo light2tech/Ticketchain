@@ -228,8 +228,8 @@ export async function runTx(statusEl, sendFn, { contracts = [], onConfirmed } = 
 
 export async function syncNavbarAuth() {
   try {
-    const res = await api.getAccountMe();
-    const authed = Boolean(res?.account);
+    const res = await api.getAccountSession();
+    const authed = Boolean(res?.authenticated && res?.account);
     document.body.classList.toggle("is-authenticated", authed);
     return res?.account || null;
   } catch {

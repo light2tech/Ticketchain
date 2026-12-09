@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "../..");
 
-dotenv.config({ path: path.join(ROOT_DIR, ".env") });
+dotenv.config({ path: path.join(ROOT_DIR, ".env"), override: true });
 
 function readJsonIfExists(filePath) {
   if (!fs.existsSync(filePath)) {

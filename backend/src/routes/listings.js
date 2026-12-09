@@ -1,11 +1,13 @@
 import express from "express";
 import { loadContractsConfig } from "../config.js";
 import { db } from "../db.js";
+import { ensureDemoSeeded } from "../demo.js";
 
 export function createListingsRouter() {
   const router = express.Router();
 
-  router.get("/", (req, res) => {
+  router.get("/", async (req, res) => {
+    await ensureDemoSeeded();
     const eventIdParam = req.query.eventId;
     const { addresses } = loadContractsConfig();
     const platformFeeBps = BigInt(addresses?.platformFeeBps ?? 250);

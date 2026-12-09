@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { formatBps, formatDate, formatEth } from "../config.js";
+import { formatBps, formatDate, formatEth, shortAddress } from "../config.js";
 import {
   getSignedContracts,
   initWalletUI,
@@ -78,19 +78,36 @@ async function generateRotatingQr(tokenId, eventId) {
 async function loadTickets() {
   clearAllQrTimers();
   const container = document.getElementById("tickets-container");
+  const statusEl = document.getElementById("tx-status");
 
-  if (!walletState?.address) {
+  let targetOwner = walletState?.address || "";
+  let previewMode = false;
+
+  if (!targetOwner) {
+    const session = await api.getAccountSession().catch(() => null);
+    if (session?.authenticated && session.account?.walletAddress) {
+      targetOwner = session.account.walletAddress;
+      previewMode = true;
+    }
+  }
+
+  if (!targetOwner) {
     container.innerHTML = `
       <div class="empty-state">
         <h3>Wallet not connected</h3>
-        <p>Connect your wallet to view your tickets, list for resale, or generate gate check-in QR codes.</p>
+        <p>Connect your wallet (or sign into an account with a linked wallet) to view owned tickets, list for resale, or generate gate check-in QR codes.</p>
       </div>
     `;
     return;
   }
 
+  if (previewMode && statusEl) {
+    statusEl.className = "banner banner-info";
+    statusEl.textContent = `Previewing tickets for linked account wallet (${shortAddress(targetOwner)}). Connect MetaMask to sign resale listings or rotating gate QR passes.`;
+  }
+
   try {
-    const { tickets } = await api.getTickets(walletState.address);
+    const { tickets } = await api.getTickets(targetOwner);
     if (!tickets.length) {
       container.innerHTML = `
         <div class="empty-state">
@@ -214,7 +231,18 @@ function bindTicketActions() {
       e.preventDefault();
       const priceWei = validatePrice();
       if (priceWei === null) return;
-      if (!walletState?.signer || walletState.wrongNetwork) return;
+      if (!walletState?.signer) {
+        renderTxStatus(
+          statusEl,
+          "failed",
+          "Connect MetaMask to sign and submit a resale listing."
+        );
+        return;
+      }
+      if (walletState.wrongNetwork) {
+        renderTxStatus(statusEl, "failed", "Switch MetaMask to the expected network first.");
+        return;
+      }
 
       let txStarted = false;
       try {
@@ -258,6 +286,10 @@ function bindTicketActions() {
 
   document.querySelectorAll(".cancel-list-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (!walletState?.signer) {
+        renderTxStatus(statusEl, "failed", "Connect MetaMask to cancel this listing on-chain.");
+        return;
+      }
       let txStarted = false;
       try {
         const tokenId = Number(btn.dataset.tokenId);
@@ -281,6 +313,14 @@ function bindTicketActions() {
     btn.addEventListener("click", async () => {
       const tokenId = Number(btn.dataset.tokenId);
       const eventId = Number(btn.dataset.eventId);
+      if (!walletState?.signer) {
+        renderTxStatus(
+          statusEl,
+          "failed",
+          "Connect MetaMask as the ticket owner to sign a live 30-second rotating QR pass."
+        );
+        return;
+      }
       try {
         await generateRotatingQr(tokenId, eventId);
       } catch (err) {

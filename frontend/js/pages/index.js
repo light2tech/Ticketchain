@@ -83,8 +83,8 @@ function renderSignedOutCard() {
 
 async function syncAccountSession() {
   try {
-    const res = await api.getAccountMe();
-    if (res?.account) {
+    const res = await api.getAccountSession();
+    if (res?.authenticated && res?.account) {
       renderSignedInHeroAndCard(res.account);
       return;
     }
@@ -132,6 +132,19 @@ loginForm?.addEventListener("submit", async (e) => {
     window.location.href = "/account.html";
   } catch (err) {
     renderTxStatus(authStatusEl, "failed", err.message || "Login failed.");
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("landing-demo-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    await api.loginDemoAccount();
+    renderTxStatus(authStatusEl, "confirmed", "Demo account active! Opening Event Tracker...");
+    window.location.href = "/account.html";
+  } catch (err) {
+    renderTxStatus(authStatusEl, "failed", err.message || "Could not start demo account.");
     btn.disabled = false;
   }
 });

@@ -999,6 +999,23 @@ Deno.serve(async (req: Request) => {
       return json(req, 200, { ok: true }, { "Set-Cookie": sessionCookieHeader("", 0) });
     }
 
+    if (method === "GET" && path === "/account/session") {
+      const authRes = await requireAccountAuth(req);
+      if ("error" in authRes) {
+        return json(req, 200, { authenticated: false, account: null, database: "supabase" });
+      }
+      const { data: refs } = await supabase
+        .from("account_tracked_events")
+        .select("event_id")
+        .eq("account_id", authRes.account!.id);
+      return json(req, 200, {
+        authenticated: true,
+        account: authRes.account,
+        trackedEventIds: (refs || []).map((r) => Number(r.event_id)),
+        database: "supabase",
+      });
+    }
+
     if (method === "GET" && path === "/account/me") {
       const authRes = await requireAccountAuth(req);
       if ("error" in authRes) return json(req, authRes.status!, { error: authRes.error });

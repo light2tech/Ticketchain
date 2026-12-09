@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import express from "express";
 import { ethers } from "ethers";
 import { db } from "../db.js";
+import { DEMO_ACCOUNT, ensureDemoSeeded, seedDemoData } from "../demo.js";
 import { hasSupabaseConfig, supabaseRest } from "../supabase.js";
 import { createRateLimiter } from "./auth.js";
 
@@ -108,12 +109,28 @@ function formatAccountRow(row) {
     email: row.email,
     fullName: row.full_name,
     walletAddress: row.wallet_address || "",
+    isDemo: String(row.email || "").toLowerCase() === DEMO_ACCOUNT.email,
     createdAt: row.created_at,
   };
 }
 
+const isServerlessRuntime = Boolean(
+  process.env.VERCEL || process.env.VERCEL_ENV || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+
+function assertAccountPersistenceReady() {
+  if (isServerlessRuntime && !hasSupabaseConfig()) {
+    const err = new Error(
+      "Supabase is not configured on this live deployment (missing SUPABASE_URL and SUPABASE_SECRET_KEY environment variables)."
+    );
+    err.status = 503;
+    throw err;
+  }
+}
+
 const accountStore = {
   async findByEmail(email) {
+    assertAccountPersistenceReady();
     if (hasSupabaseConfig()) {
       const rows = await supabaseRest("accounts", {
         query: `email=eq.${encodeURIComponent(email)}&select=id,email,full_name,password_hash,wallet_address,created_at&limit=1`,
@@ -352,6 +369,7 @@ export async function requireAccountAuth(req, res, next) {
       email: row.email,
       fullName: row.full_name,
       walletAddress: row.wallet_address || "",
+      isDemo: String(row.email || "").toLowerCase() === DEMO_ACCOUNT.email,
       createdAt: row.created_at,
     };
     req.accountToken = row.token;
@@ -822,7 +840,7 @@ export function createAccountRouter() {
         expiresAt,
       });
     } catch (err) {
-      return res.status(500).json({ error: err?.message || "Registration failed" });
+      return res.status(err?.status || 500).json({ error: err?.message || "Registration failed" });
     }
   });
 
@@ -855,7 +873,50 @@ export function createAccountRouter() {
         expiresAt,
       });
     } catch (err) {
-      return res.status(500).json({ error: err?.message || "Login failed" });
+      return res.status(err?.status || 500).json({ error: err?.message || "Login failed" });
+    }
+  });
+
+  router.post("/demo", authLimiter, async (req, res) => {
+    try {
+      await ensureDemoSeeded();
+      let account = await accountStore.findByEmail(DEMO_ACCOUNT.email);
+      if (!account) {
+        await seedDemoData({ forceReset: false });
+        account = await accountStore.findByEmail(DEMO_ACCOUNT.email);
+      }
+      if (!account) {
+        return res.status(503).json({ error: "Demo account is not available." });
+      }
+
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = Date.now() + ACCOUNT_SESSION_TTL_MS;
+      await accountStore.createSession({
+        accountId: account.id,
+        token,
+        expiresAt,
+      });
+
+      setSessionCookie(req, res, token);
+      return res.json({
+        account: formatAccountRow(account),
+        token,
+        expiresAt,
+      });
+    } catch (err) {
+      return res.status(err?.status || 500).json({ error: err?.message || "Demo sign-in failed" });
+    }
+  });
+
+  router.post("/demo/reset", requireAccountAuth, async (req, res) => {
+    try {
+      if (!req.account?.isDemo) {
+        return res.status(403).json({ error: "Demo reset is only available inside the Demo Account." });
+      }
+      await seedDemoData({ forceReset: true });
+      return res.json({ ok: true });
+    } catch (err) {
+      return res.status(err?.status || 500).json({ error: err?.message || "Failed to reset demo data" });
     }
   });
 
@@ -869,6 +930,33 @@ export function createAccountRouter() {
     }
     clearSessionCookie(req, res);
     return res.json({ ok: true });
+  });
+
+  router.get("/session", async (req, res) => {
+    const database = hasSupabaseConfig() ? "supabase" : "sqlite";
+    try {
+      const { token } = extractSessionToken(req);
+      if (!token) {
+        return res.json({ authenticated: false, account: null, database });
+      }
+      const row = await accountStore.findSessionWithAccount(token);
+      if (!row || Number(row.expires_at) < Date.now()) {
+        if (row?.token) {
+          await accountStore.deleteSession(row.token);
+        }
+        return res.json({ authenticated: false, account: null, database });
+      }
+      const account = formatAccountRow(row);
+      const trackedRefs = await accountStore.listTrackedEventRefs(account.id);
+      return res.json({
+        authenticated: true,
+        account,
+        trackedEventIds: trackedRefs.map((r) => Number(r.event_id)),
+        database,
+      });
+    } catch {
+      return res.json({ authenticated: false, account: null, database });
+    }
   });
 
   router.get("/me", requireAccountAuth, async (req, res) => {
