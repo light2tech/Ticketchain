@@ -120,7 +120,7 @@ export async function switchNetwork(expectedChainId) {
           {
             chainId: "0xaa36a7",
             chainName: "Sepolia Testnet",
-            rpcUrls: ["https://rpc.sepolia.org"],
+            rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com"],
             nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
             blockExplorerUrls: ["https://sepolia.etherscan.io"],
           },
@@ -272,8 +272,16 @@ export async function initWalletUI({ onUpdate } = {}) {
             <div>Wrong network detected (connected chain ${state.chainId}, expected ${state.expectedChainId}).${localhostHint}</div>
             <div id="switch-network-error" class="muted hidden" style="font-size: 0.85rem; margin-top: 0.25rem;"></div>
           </div>
-          <button type="button" class="btn btn-sm btn-primary" id="switch-network-btn">Switch Network</button>
+          <div style="display: flex; gap: 0.5rem; align-items: center; flex-shrink: 0;">
+            <button type="button" class="btn btn-sm btn-primary" id="switch-network-btn">Switch Network</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="dismiss-network-btn">Dismiss</button>
+          </div>
         `;
+        document
+          .getElementById("dismiss-network-btn")
+          ?.addEventListener("click", () => {
+            networkBanner.classList.add("hidden");
+          });
         document
           .getElementById("switch-network-btn")
           ?.addEventListener("click", async () => {

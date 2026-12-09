@@ -7,11 +7,13 @@ import {
   shortAddress,
 } from "../config.js";
 import {
+  connectWallet,
   ensureAuthSession,
   getSignedContracts,
   initWalletUI,
   renderTxStatus,
   runTx,
+  switchNetwork,
 } from "../wallet.js";
 
 function escapeHtml(str) {
@@ -26,14 +28,21 @@ let walletState = null;
 let adminToken = null;
 let pendingConfirmAction = null;
 
-function showGateMessage(title, desc, showLoginBtn = false) {
+function showGateMessage(title, desc, showLoginBtn = false, actionBtn = null) {
   const gateEl = document.getElementById("admin-gate");
   const contentEl = document.getElementById("admin-content");
   const loginBtn = document.getElementById("admin-login-btn");
 
   contentEl.classList.add("hidden");
   gateEl.classList.remove("hidden");
-  gateEl.innerHTML = `<h2>${escapeHtml(title)}</h2><p class="muted">${escapeHtml(desc)}</p>`;
+  gateEl.innerHTML = `<h2>${escapeHtml(title)}</h2><p class="muted">${escapeHtml(desc)}</p>${
+    actionBtn
+      ? `<button id="${escapeHtml(actionBtn.id)}" type="button" class="btn btn-primary" style="margin-top: 0.65rem;">${escapeHtml(actionBtn.label)}</button>`
+      : ""
+  }`;
+  if (actionBtn?.onClick) {
+    document.getElementById(actionBtn.id)?.addEventListener("click", actionBtn.onClick);
+  }
   if (loginBtn) {
     loginBtn.classList.toggle("hidden", !showLoginBtn);
   }
@@ -184,14 +193,40 @@ async function checkAdminAccess() {
     adminToken = null;
     showGateMessage(
       "Connect Admin Wallet",
-      "Connect a wallet holding DEFAULT_ADMIN_ROLE to access the admin portal."
+      "Connect a MetaMask wallet to deploy contracts or verify DEFAULT_ADMIN_ROLE on-chain.",
+      false,
+      {
+        id: "gate-connect-wallet-btn",
+        label: "Connect MetaMask",
+        onClick: async () => {
+          try {
+            walletState = await connectWallet();
+            await checkAdminAccess();
+          } catch (err) {
+            renderTxStatus(document.getElementById("tx-status"), "failed", err?.message || "Could not connect wallet.");
+          }
+        },
+      }
     );
     return;
   }
   if (walletState.wrongNetwork) {
     showGateMessage(
       "Wrong Network",
-      "Switch to the expected network to verify on-chain admin permissions."
+      `Switch MetaMask from chain ${walletState.chainId} to expected chain ${walletState.expectedChainId} to continue.`,
+      false,
+      {
+        id: "gate-switch-network-btn",
+        label: `Switch to Chain ${walletState.expectedChainId}`,
+        onClick: async () => {
+          try {
+            await switchNetwork(walletState.expectedChainId);
+            window.location.reload();
+          } catch (err) {
+            renderTxStatus(document.getElementById("tx-status"), "failed", err?.message || "Could not switch network.");
+          }
+        },
+      }
     );
     return;
   }
