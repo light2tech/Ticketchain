@@ -43,12 +43,16 @@ async function generateRotatingQr(tokenId, eventId) {
     const signature = await walletState.signer.signMessage(message);
     const payload = JSON.stringify({ tokenId, eventId, timestamp, signature });
 
-    new window.QRious({
-      element: canvas,
-      value: payload,
-      size: 210,
-      level: "M",
-    });
+    if (typeof window.QRious === "function") {
+      new window.QRious({
+        element: canvas,
+        value: payload,
+        size: 210,
+        level: "M",
+      });
+    } else {
+      timerEl.textContent = "QR canvas library unavailable — copy the JSON payload below.";
+    }
     if (payloadEl) {
       payloadEl.value = payload;
     }
@@ -166,6 +170,10 @@ async function loadTickets() {
                       <div class="qr-box">
                         <canvas id="qr-canvas-${tk.tokenId}"></canvas>
                         <small id="qr-timer-${tk.tokenId}" style="font-weight: 600;"></small>
+                      </div>
+                      <div style="display: flex; gap: 0.5rem; margin-top: 0.6rem;">
+                        <button type="button" class="btn btn-secondary btn-sm copy-qr-btn" data-token-id="${tk.tokenId}" style="flex: 1;">Copy QR JSON</button>
+                        <button type="button" class="btn btn-secondary btn-sm download-qr-btn" data-token-id="${tk.tokenId}" style="flex: 1;">Download QR PNG</button>
                       </div>
                       <div class="form-row" style="margin-top: 0.6rem; text-align: left;">
                         <label for="qr-payload-${tk.tokenId}">Signed QR Payload</label>
@@ -327,6 +335,36 @@ function bindTicketActions() {
         const timerEl = document.getElementById(`qr-timer-${tokenId}`);
         if (timerEl) timerEl.textContent = err.message || "Signing cancelled";
       }
+    });
+  });
+
+  document.querySelectorAll(".copy-qr-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const tokenId = Number(btn.dataset.tokenId);
+      const payloadEl = document.getElementById(`qr-payload-${tokenId}`);
+      if (!payloadEl?.value) return;
+      try {
+        await navigator.clipboard.writeText(payloadEl.value);
+        const oldText = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => {
+          btn.textContent = oldText;
+        }, 1500);
+      } catch {
+        payloadEl.select();
+      }
+    });
+  });
+
+  document.querySelectorAll(".download-qr-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tokenId = Number(btn.dataset.tokenId);
+      const canvas = document.getElementById(`qr-canvas-${tokenId}`);
+      if (!canvas) return;
+      const link = document.createElement("a");
+      link.download = `ticketchain-ticket-${tokenId}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
     });
   });
 }

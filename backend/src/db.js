@@ -3,11 +3,34 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "./config.js";
 
-fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
-fs.mkdirSync(config.uploadsDir, { recursive: true });
+function ensureDirSafe(dirPath, fallbackPath) {
+  try {
+    fs.mkdirSync(dirPath, { recursive: true });
+    return dirPath;
+  } catch {
+    if (fallbackPath) {
+      fs.mkdirSync(fallbackPath, { recursive: true });
+      return fallbackPath;
+    }
+    throw new Error(`Unable to initialize writable directory: ${dirPath}`);
+  }
+}
+
+ensureDirSafe(path.dirname(config.dbPath), "/tmp");
+ensureDirSafe(config.uploadsDir, "/tmp/ticketchain-uploads");
 
 export function openDatabase(dbPath = config.dbPath) {
-  const db = new DatabaseSync(dbPath);
+  let db;
+  try {
+    db = new DatabaseSync(dbPath);
+  } catch (err) {
+    if (dbPath !== "/tmp/ticketchain.db") {
+      console.warn(`Falling back to /tmp/ticketchain.db (${err?.message || err})`);
+      db = new DatabaseSync("/tmp/ticketchain.db");
+    } else {
+      throw err;
+    }
+  }
   db.pragma = (pragmaSql) => {
     db.exec(`PRAGMA ${pragmaSql};`);
   };
@@ -29,7 +52,12 @@ export function openDatabase(dbPath = config.dbPath) {
     };
   };
 
-  db.pragma("journal_mode = WAL");
+  db.pragma("busy_timeout = 5000");
+  try {
+    db.pragma("journal_mode = WAL");
+  } catch {
+    // fallback if filesystem disallows WAL sidecar files
+  }
   db.pragma("foreign_keys = ON");
 
   db.exec(`

@@ -83,38 +83,48 @@ export function createEventsRouter() {
   const router = express.Router();
 
   router.get("/", async (req, res) => {
-    await ensureDemoSeeded();
-    const organiser = String(req.query.organiser || "").trim().toLowerCase();
-    const rows = organiser
-      ? db
-          .prepare(
-            "SELECT * FROM events WHERE organiser = ? ORDER BY event_date ASC, event_id DESC"
-          )
-          .all(organiser)
-      : db
-          .prepare(
-            "SELECT * FROM events ORDER BY event_date ASC, event_id DESC"
-          )
-          .all();
+    try {
+      await ensureDemoSeeded();
+      const organiser = String(req.query.organiser || "").trim().toLowerCase();
+      const rows = organiser
+        ? db
+            .prepare(
+              "SELECT * FROM events WHERE organiser = ? ORDER BY event_date ASC, event_id DESC"
+            )
+            .all(organiser)
+        : db
+            .prepare(
+              "SELECT * FROM events ORDER BY event_date ASC, event_id DESC"
+            )
+            .all();
 
-    return res.json({ events: rows.map(enrichEventRow) });
+      return res.json({ events: rows.map(enrichEventRow) });
+    } catch (err) {
+      console.error("Failed to list events:", err);
+      return res.status(500).json({ error: err?.message || "Failed to load events" });
+    }
   });
 
   router.get("/:id", async (req, res) => {
-    await ensureDemoSeeded();
-    const eventId = Number(req.params.id);
-    if (!Number.isInteger(eventId) || eventId <= 0) {
-      return res.status(400).json({ error: "Invalid event ID" });
-    }
+    try {
+      await ensureDemoSeeded();
+      const eventId = Number(req.params.id);
+      if (!Number.isInteger(eventId) || eventId <= 0) {
+        return res.status(400).json({ error: "Invalid event ID" });
+      }
 
-    const row = db
-      .prepare("SELECT * FROM events WHERE event_id = ?")
-      .get(eventId);
-    if (!row) {
-      return res.status(404).json({ error: "Event not found" });
-    }
+      const row = db
+        .prepare("SELECT * FROM events WHERE event_id = ?")
+        .get(eventId);
+      if (!row) {
+        return res.status(404).json({ error: "Event not found" });
+      }
 
-    return res.json({ event: enrichEventRow(row) });
+      return res.json({ event: enrichEventRow(row) });
+    } catch (err) {
+      console.error("Failed to load event detail:", err);
+      return res.status(500).json({ error: err?.message || "Failed to load event" });
+    }
   });
 
   router.post("/metadata", requireAuth, async (req, res) => {

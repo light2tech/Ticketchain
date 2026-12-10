@@ -2,12 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import express from "express";
 import { ethers } from "ethers";
-import { config, loadContractsConfig } from "../config.js";
+import {
+  clearSupabaseContractsCache,
+  config,
+  getChainProvider,
+  loadContractsConfigAsync,
+} from "../config.js";
 import { db } from "../db.js";
+import { hasSupabaseConfig, supabaseRest } from "../supabase.js";
 import { createRateLimiter, requireAuth } from "./auth.js";
 
 async function checkOnChainAdmin(address) {
-  const { addresses, abis } = loadContractsConfig();
+  const { addresses, abis } = await loadContractsConfigAsync(config.chainId);
   if (
     !addresses?.EventTicket ||
     !abis.EventTicket ||
@@ -19,10 +25,7 @@ async function checkOnChainAdmin(address) {
       error: `Smart contracts are not deployed on chain ${config.chainId} yet.`,
     };
   }
-  const net = ethers.Network.from(Number(addresses.chainId || config.chainId));
-  const provider = new ethers.JsonRpcProvider(config.rpcUrl, net, {
-    staticNetwork: net,
-  });
+  const provider = await getChainProvider(Number(addresses.chainId || config.chainId));
   const ticketContract = new ethers.Contract(
     addresses.EventTicket,
     abis.EventTicket,
@@ -397,8 +400,8 @@ function readCompiledArtifact(contractName) {
 export function createDeployRouter() {
   const router = express.Router();
 
-  router.get("/artifacts", (_req, res) => {
-    const { addresses } = loadContractsConfig();
+  router.get("/artifacts", async (_req, res) => {
+    const { addresses } = await loadContractsConfigAsync(config.chainId);
     if (
       addresses?.EventTicket &&
       addresses?.TicketMarketplace &&
@@ -440,7 +443,7 @@ export function createDeployRouter() {
 
   router.post("/register", requireAuth, async (req, res) => {
     try {
-      const { addresses: currentAddresses } = loadContractsConfig();
+      const { addresses: currentAddresses } = await loadContractsConfigAsync(config.chainId);
       if (
         currentAddresses?.EventTicket &&
         currentAddresses?.TicketMarketplace &&
@@ -473,10 +476,7 @@ export function createDeployRouter() {
       const eventTicketAddress = ethers.getAddress(rawTicket);
       const marketplaceAddress = ethers.getAddress(rawMarket);
       const chainId = Number(config.chainId);
-      const net = ethers.Network.from(chainId);
-      const provider = new ethers.JsonRpcProvider(config.rpcUrl, net, {
-        staticNetwork: net,
-      });
+      const provider = await getChainProvider(chainId);
 
       const [ticketCode, marketCode, latestBlock] = await Promise.all([
         provider.getCode(eventTicketAddress),
@@ -593,6 +593,25 @@ export function createDeployRouter() {
         path.join(targetSharedDir, "addresses.json"),
         JSON.stringify(addresses, null, 2)
       );
+
+      if (hasSupabaseConfig()) {
+        await supabaseRest("contract_configs", {
+          method: "POST",
+          query: "on_conflict=chain_id",
+          prefer: "resolution=merge-duplicates",
+          body: {
+            chain_id: chainId,
+            network: addresses.network,
+            addresses,
+            abis: {
+              EventTicket: eventTicket.abi,
+              TicketMarketplace: marketplace.abi,
+            },
+            updated_at: new Date().toISOString(),
+          },
+        }).catch(() => {});
+        clearSupabaseContractsCache(chainId);
+      }
 
       db.prepare(
         "DELETE FROM indexer_state WHERE key IN ('last_block', 'last_chain_id', 'last_contract')"

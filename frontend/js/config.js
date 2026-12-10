@@ -23,7 +23,13 @@ export function clearConfigCache() {
 
 export async function getConfig() {
   if (cachedConfig) return cachedConfig;
-  const res = await fetch(`${API_URL}/api/config`);
+  let res;
+  try {
+    res = await fetch(`${API_URL}/api/config`);
+  } catch {
+    await new Promise((r) => setTimeout(r, 600));
+    res = await fetch(`${API_URL}/api/config`);
+  }
   if (!res.ok) {
     throw new Error("Failed to load TicketChain configuration from backend");
   }

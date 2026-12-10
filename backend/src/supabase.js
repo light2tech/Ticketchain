@@ -40,6 +40,7 @@ export async function supabaseRest(table, { method = "GET", query = "", body, pr
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(8000),
   });
 
   if (res.status === 204) {

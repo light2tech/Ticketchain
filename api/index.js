@@ -19,15 +19,33 @@ export default async function handler(req, res) {
       const now = Date.now();
       if (now - lastSyncAt > 3000) {
         lastSyncAt = now;
-        await cached.indexer.syncOnce().catch(() => {});
+        await Promise.race([
+          cached.indexer.syncOnce().catch(() => {}),
+          new Promise((resolve) => setTimeout(resolve, 2500)),
+        ]);
       }
     }
 
-    return cached.app(req, res);
+    return await new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      };
+      if (typeof res.on === "function") {
+        res.on("finish", done);
+        res.on("close", done);
+      }
+      cached.app(req, res);
+    });
   } catch (err) {
     console.error("Serverless handler error:", err);
-    return res.status(500).json({
-      error: err?.message || "Internal server initialization error",
-    });
+    if (!res.headersSent) {
+      return res.status(500).json({
+        error: err?.message || "Internal server initialization error",
+      });
+    }
   }
 }

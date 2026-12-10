@@ -7,7 +7,10 @@ const SUPABASE_SERVICE_ROLE_KEY =
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ||
   Deno.env.get("SUPABASE_SECRET_KEY") ||
   "";
-const RPC_URL = Deno.env.get("RPC_URL") || "http://127.0.0.1:8545";
+const RPC_URL =
+  Deno.env.get("RPC_URL") ||
+  Deno.env.get("SEPOLIA_RPC_URL") ||
+  "https://ethereum-sepolia-rpc.publicnode.com";
 const CHAIN_ID = Number(Deno.env.get("CHAIN_ID") || 11155111);
 const SCANNER_PRIVATE_KEY = Deno.env.get("SCANNER_PRIVATE_KEY") || "";
 const CAPTCHA_SECRET =
@@ -857,42 +860,85 @@ Deno.serve(async (req: Request) => {
         return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason: "Invalid QR cryptographic signature", tokenId, eventId, signer: "" });
       }
       const cfg = await getContractConfig();
-      if (!cfg?.addresses?.EventTicket || !cfg?.abis?.EventTicket) {
-        return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason: `Contracts are not deployed on chain ${CHAIN_ID} yet`, tokenId, eventId, signer });
-      }
-      const provider = getRpcProvider(Number(cfg.chain_id || CHAIN_ID));
-      const readContract = new ethers.Contract(cfg.addresses.EventTicket, cfg.abis.EventTicket, provider);
-      const [owner, onChainEventId, isUsed] = await Promise.all([
-        readContract.ownerOf(tokenId),
-        readContract.ticketEvent(tokenId),
-        readContract.used(tokenId),
-      ]);
-      if (Number(onChainEventId) !== eventId) {
-        return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason: "Ticket event ID mismatch", tokenId, eventId, signer });
-      }
-      if (owner.toLowerCase() !== signer) {
-        return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason: "Signer does not own this ticket", tokenId, eventId, signer });
-      }
       const { data: evRow } = await supabase.from("events").select("name, event_date, venue").eq("event_id", eventId).maybeSingle();
+
+      let verifiedSource: "onchain" | "database" | null = null;
+      let ownerAddr = "";
+      let isUsed = false;
+
+      if (cfg?.addresses?.EventTicket && cfg?.abis?.EventTicket) {
+        try {
+          const provider = getRpcProvider(Number(cfg.chain_id || CHAIN_ID));
+          const readContract = new ethers.Contract(cfg.addresses.EventTicket, cfg.abis.EventTicket, provider);
+          const [owner, onChainEventId, usedFlag] = await Promise.all([
+            readContract.ownerOf(tokenId),
+            readContract.ticketEvent(tokenId),
+            readContract.used(tokenId),
+          ]);
+          if (Number(onChainEventId) !== eventId) {
+            return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason: "Ticket event ID mismatch", tokenId, eventId, signer });
+          }
+          if (owner.toLowerCase() !== signer) {
+            return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason: "Signer does not own this ticket", tokenId, eventId, signer });
+          }
+          verifiedSource = "onchain";
+          ownerAddr = owner.toLowerCase();
+          isUsed = Boolean(usedFlag);
+        } catch {
+          verifiedSource = null;
+        }
+      }
+
+      if (!verifiedSource) {
+        const { data: dbTk } = await supabase
+          .from("tickets")
+          .select("token_id, event_id, owner, used")
+          .eq("token_id", tokenId)
+          .maybeSingle();
+        if (!dbTk) {
+          const reason = cfg?.addresses?.EventTicket
+            ? "Ticket does not exist on-chain"
+            : `Contracts are not deployed on chain ${CHAIN_ID} yet`;
+          return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason, tokenId, eventId, signer });
+        }
+        if (Number(dbTk.event_id) !== eventId) {
+          return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason: "Ticket event ID mismatch", tokenId, eventId, signer });
+        }
+        if (String(dbTk.owner || "").toLowerCase() !== signer) {
+          return json(req, path === "/scan/mark-used" ? 400 : 200, { status: "INVALID", reason: "Signer does not own this ticket", tokenId, eventId, signer });
+        }
+        verifiedSource = "database";
+        ownerAddr = signer;
+        isUsed = Boolean(dbTk.used);
+      }
+
       if (isUsed) {
         await supabase.from("scan_log").insert({ token_id: tokenId, event_id: eventId, signer, status: "USED", reason: "Ticket has already been scanned and used", tx_hash: "" });
-        return json(req, path === "/scan/mark-used" ? 409 : 200, { status: "USED", reason: "Ticket has already been scanned and used", tokenId, eventId, owner: owner.toLowerCase(), signer, event: evRow || null });
+        return json(req, path === "/scan/mark-used" ? 409 : 200, { status: "USED", reason: "Ticket has already been scanned and used", tokenId, eventId, owner: ownerAddr, signer, source: verifiedSource, event: evRow || null });
       }
 
       if (path === "/scan/verify") {
         await supabase.from("scan_log").insert({ token_id: tokenId, event_id: eventId, signer, status: "VALID", reason: "Valid unused ticket", tx_hash: "" });
-        return json(req, 200, { status: "VALID", reason: "Valid unused ticket", tokenId, eventId, owner: owner.toLowerCase(), signer, event: evRow || null });
+        return json(req, 200, { status: "VALID", reason: "Valid unused ticket", tokenId, eventId, owner: ownerAddr, signer, source: verifiedSource, event: evRow || null });
       }
 
-      if (!SCANNER_PRIVATE_KEY) return json(req, 503, { error: "Scanner relayer key is not configured" });
+      if (verifiedSource === "database") {
+        await supabase.from("tickets").update({ used: 1, used_tx: "demo-checkin", used_at: new Date().toISOString() }).eq("token_id", tokenId);
+        await supabase.from("listings").update({ active: 0 }).eq("token_id", tokenId);
+        await supabase.from("scan_log").insert({ token_id: tokenId, event_id: eventId, signer, status: "MARKED_USED", reason: "Checked in at gate (demo/database pass)", tx_hash: "" });
+        return json(req, 200, { status: "MARKED_USED", tokenId, eventId, txHash: "", mode: "database" });
+      }
+
+      if (!SCANNER_PRIVATE_KEY) return json(req, 503, { error: "Scanner relayer key is not configured", canUseStaffWallet: true, tokenId, eventId });
+      const provider = getRpcProvider(Number(cfg!.chain_id || CHAIN_ID));
       const relayer = new ethers.Wallet(SCANNER_PRIVATE_KEY, provider);
-      const writeContract = new ethers.Contract(cfg.addresses.EventTicket, cfg.abis.EventTicket, relayer);
+      const writeContract = new ethers.Contract(cfg!.addresses.EventTicket, cfg!.abis.EventTicket, relayer);
       const tx = await writeContract.markUsed(tokenId);
       const receipt = await tx.wait();
       await supabase.from("tickets").update({ used: 1, used_tx: receipt.hash, used_at: new Date().toISOString() }).eq("token_id", tokenId);
       await supabase.from("listings").update({ active: 0 }).eq("token_id", tokenId);
       await supabase.from("scan_log").insert({ token_id: tokenId, event_id: eventId, signer, status: "MARKED_USED", reason: "Checked in at gate", tx_hash: receipt.hash });
-      return json(req, 200, { status: "MARKED_USED", tokenId, eventId, txHash: receipt.hash });
+      return json(req, 200, { status: "MARKED_USED", tokenId, eventId, txHash: receipt.hash, mode: "onchain" });
     }
 
     // Account Register / Login / Event Tracker

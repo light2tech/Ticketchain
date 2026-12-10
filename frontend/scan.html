@@ -35,11 +35,13 @@
       <section class="page-head">
         <div>
           <h1>Gate Check-In Scanner</h1>
-          <p class="subtitle">Scan a fan's rotating QR code. No staff wallet required — verified and marked used via backend relayer.</p>
+          <p class="subtitle">Scan a fan's rotating QR code via camera, QR image upload, or pasted payload.</p>
         </div>
-        <div style="display: flex; gap: 0.5rem;">
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
           <button id="start-cam-btn" class="btn btn-primary btn-sm" type="button">Start Camera</button>
           <button id="stop-cam-btn" class="btn btn-secondary btn-sm hidden" type="button">Stop Camera</button>
+          <button id="upload-qr-btn" class="btn btn-secondary btn-sm" type="button">Scan QR Image</button>
+          <input id="qr-file-input" type="file" accept="image/*" class="hidden" />
         </div>
       </section>
 
@@ -47,6 +49,8 @@
         <section class="card">
           <div class="card-body">
             <div id="qr-reader"></div>
+            <div id="qr-file-reader" class="hidden"></div>
+            <p id="cam-status" class="field-hint" style="margin: 0.65rem 0 0; text-align: center;">Click Start Camera to scan live, or choose Scan QR Image if camera is unavailable.</p>
             <div class="form-row" style="margin-top: 1rem;">
               <label for="manual-qr-input">Manual / Paste QR JSON Payload</label>
               <textarea id="manual-qr-input" rows="4" class="mono" placeholder='{"tokenId":1,"eventId":1,"timestamp":1730000000,"signature":"0x..."}'></textarea>

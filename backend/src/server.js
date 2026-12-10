@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import express from "express";
-import { config, loadContractsConfig } from "./config.js";
+import { config, loadContractsConfigAsync } from "./config.js";
 import "./db.js";
 import { ensureDemoSeeded } from "./demo.js";
 import { hasSupabaseConfig } from "./supabase.js";
@@ -101,25 +101,27 @@ export function createApp() {
       service: "ticketchain-backend",
       database: hasSupabaseConfig() ? "supabase" : "sqlite",
       chainId: config.chainId,
+      scannerRelayerConfigured: Boolean(config.scannerPrivateKey),
       timestamp: new Date().toISOString(),
     });
   });
 
-  app.get("/api/config", (_req, res) => {
-    const contracts = loadContractsConfig();
-    const deployedChainId = Number(contracts.addresses?.chainId || 0);
-    const envChainConfigured = Boolean(process.env.CHAIN_ID);
-    const chainMismatch =
-      envChainConfigured &&
-      deployedChainId > 0 &&
-      deployedChainId !== Number(config.chainId);
+  app.get("/api/config", async (_req, res) => {
+    try {
+      const contracts = await loadContractsConfigAsync(config.chainId);
+      const deployedChainId = Number(contracts.addresses?.chainId || 0);
+      const targetChainId = Number(config.chainId);
+      const chainMismatch = deployedChainId > 0 && deployedChainId !== targetChainId;
 
-    res.json({
-      chainId: envChainConfigured ? config.chainId : deployedChainId || config.chainId,
-      addresses: chainMismatch ? null : contracts.addresses,
-      deployedChainId: deployedChainId || null,
-      abis: contracts.abis,
-    });
+      res.json({
+        chainId: targetChainId,
+        addresses: chainMismatch ? null : contracts.addresses,
+        deployedChainId: deployedChainId || null,
+        abis: contracts.abis,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err?.message || "Failed to load config" });
+    }
   });
 
   const apiWriteLimiter = createRateLimiter({ windowMs: 60_000, max: 60 });
@@ -134,8 +136,12 @@ export function createApp() {
   app.use("/api/admin", createAdminRouter());
   app.use("/api/deploy", apiWriteLimiter, createDeployRouter());
 
-  fs.mkdirSync(config.uploadsDir, { recursive: true });
-  app.use("/uploads", express.static(config.uploadsDir));
+  try {
+    fs.mkdirSync(config.uploadsDir, { recursive: true });
+    app.use("/uploads", express.static(config.uploadsDir));
+  } catch {
+    // ignore uploads mount failure on restricted read-only containers
+  }
 
   if (fs.existsSync(config.frontendDir)) {
     app.use(
@@ -156,16 +162,30 @@ export function createApp() {
     if (err instanceof SyntaxError && "body" in err) {
       return res.status(400).json({ error: "Invalid JSON request body." });
     }
-    return next(err);
+    if (res.headersSent) {
+      return next(err);
+    }
+    console.error("Unhandled Express error:", err);
+    return res.status(err?.status || 500).json({ error: err?.message || "Internal server error" });
   });
 
   return { app, indexer };
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href;
+  } catch {
+    return import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+  }
+})();
 
 if (isMain) {
+  process.on("unhandledRejection", (err) => {
+    console.error("Unhandled promise rejection:", err);
+  });
+
   const { app, indexer } = createApp();
   indexer.start(1500);
 

@@ -31,7 +31,10 @@ async function request(path, options = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || data.reason || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
   }
   return data;
 }
@@ -111,6 +114,12 @@ export const api = {
   },
   markScanUsed(payload) {
     return request("/api/scan/mark-used", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  confirmScanTx(payload) {
+    return request("/api/scan/confirm-tx", {
       method: "POST",
       body: JSON.stringify(payload),
     });
