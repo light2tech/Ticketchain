@@ -3,7 +3,11 @@ import express from "express";
 import { ethers } from "ethers";
 import { db } from "../db.js";
 import { DEMO_ACCOUNT, ensureDemoSeeded, seedDemoData } from "../demo.js";
-import { hasSupabaseConfig, supabaseRest } from "../supabase.js";
+import {
+  getSupabaseDiagnostics,
+  hasSupabaseConfig,
+  supabaseRest,
+} from "../supabase.js";
 import { createRateLimiter } from "./auth.js";
 
 const SESSION_COOKIE = "tc_account_session";
@@ -120,9 +124,22 @@ const isServerlessRuntime = Boolean(
 
 function assertAccountPersistenceReady() {
   if (isServerlessRuntime && !hasSupabaseConfig()) {
-    const err = new Error(
-      "Supabase is not configured on this live deployment (missing SUPABASE_URL and SUPABASE_SECRET_KEY environment variables)."
-    );
+    const diag = getSupabaseDiagnostics();
+    let msg;
+    if (!diag.hasUrl && !diag.hasKey) {
+      msg =
+        "Supabase environment variables are not present in this live deployment yet. In Vercel -> Project Settings -> Environment Variables, ensure SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) are enabled for Production & Preview, then click Redeploy.";
+    } else if (!diag.hasUrl) {
+      msg =
+        "SUPABASE_URL is missing in this live deployment. Add it in Vercel Environment Variables and Redeploy.";
+    } else if (!diag.validUrl) {
+      msg =
+        "SUPABASE_URL in this live deployment is not a valid https:// URL. Fix it in Vercel Environment Variables and Redeploy.";
+    } else {
+      msg =
+        "SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is missing in this live deployment. Add it in Vercel Environment Variables and Redeploy.";
+    }
+    const err = new Error(msg);
     err.status = 503;
     throw err;
   }

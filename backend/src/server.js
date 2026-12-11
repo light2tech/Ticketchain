@@ -5,7 +5,7 @@ import express from "express";
 import { config, loadContractsConfigAsync } from "./config.js";
 import "./db.js";
 import { ensureDemoSeeded } from "./demo.js";
-import { hasSupabaseConfig } from "./supabase.js";
+import { getSupabaseDiagnostics, hasSupabaseConfig } from "./supabase.js";
 import { createIndexer } from "./indexer.js";
 import { createAccountRouter } from "./routes/account.js";
 import { createAuthRouter, createRateLimiter } from "./routes/auth.js";
@@ -96,10 +96,16 @@ export function createApp() {
   });
 
   app.get("/api/health", (_req, res) => {
+    const supa = getSupabaseDiagnostics();
     res.status(200).json({
       status: "ok",
       service: "ticketchain-backend",
       database: hasSupabaseConfig() ? "supabase" : "sqlite",
+      supabase: {
+        hasUrl: supa.hasUrl,
+        validUrl: supa.validUrl,
+        hasKey: supa.hasKey,
+      },
       chainId: config.chainId,
       scannerRelayerConfigured: Boolean(config.scannerPrivateKey),
       timestamp: new Date().toISOString(),

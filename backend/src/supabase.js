@@ -1,15 +1,42 @@
+function cleanEnvVal(raw, optionalPrefix = "") {
+  let val = String(raw || "").trim();
+  if (
+    (val.startsWith('"') && val.endsWith('"')) ||
+    (val.startsWith("'") && val.endsWith("'"))
+  ) {
+    val = val.slice(1, -1).trim();
+  }
+  if (optionalPrefix && val.startsWith(`${optionalPrefix}=`)) {
+    val = val.slice(optionalPrefix.length + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1).trim();
+    }
+  }
+  return val;
+}
+
 function getSupabaseEnv() {
-  const rawUrl = String(
+  const rawUrl = cleanEnvVal(
     process.env.SUPABASE_URL ||
       process.env.NEXT_PUBLIC_SUPABASE_URL ||
       process.env.VITE_SUPABASE_URL ||
-      ""
-  )
-    .trim()
-    .replace(/\/+$/, "");
-  const serviceKey = String(
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || ""
-  ).trim();
+      process.env.SUPABASE_PROJECT_URL ||
+      "",
+    "SUPABASE_URL"
+  ).replace(/\/+$/, "");
+
+  const serviceKey = cleanEnvVal(
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_SECRET_KEY ||
+      "",
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? "SUPABASE_SERVICE_ROLE_KEY"
+      : "SUPABASE_SECRET_KEY"
+  );
+
   if (!rawUrl || !serviceKey) return null;
   let parsed;
   try {
@@ -21,6 +48,42 @@ function getSupabaseEnv() {
     return null;
   }
   return { url: parsed.origin, serviceKey };
+}
+
+export function getSupabaseDiagnostics() {
+  const rawUrl = cleanEnvVal(
+    process.env.SUPABASE_URL ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      process.env.SUPABASE_PROJECT_URL ||
+      "",
+    "SUPABASE_URL"
+  ).replace(/\/+$/, "");
+  const serviceKey = cleanEnvVal(
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_SECRET_KEY ||
+      "",
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? "SUPABASE_SERVICE_ROLE_KEY"
+      : "SUPABASE_SECRET_KEY"
+  );
+
+  let validUrl = false;
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      validUrl = parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      validUrl = false;
+    }
+  }
+
+  return {
+    configured: Boolean(rawUrl && validUrl && serviceKey),
+    hasUrl: Boolean(rawUrl),
+    validUrl,
+    hasKey: Boolean(serviceKey),
+  };
 }
 
 export function hasSupabaseConfig() {
