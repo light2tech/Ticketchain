@@ -18,25 +18,55 @@ function cleanEnvVal(raw, optionalPrefix = "") {
   return val;
 }
 
-function getSupabaseEnv() {
-  const rawUrl = cleanEnvVal(
-    process.env.SUPABASE_URL ||
-      process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      process.env.VITE_SUPABASE_URL ||
-      process.env.SUPABASE_PROJECT_URL ||
-      "",
-    "SUPABASE_URL"
-  ).replace(/\/+$/, "");
+function findEnvVar(directNames, pattern) {
+  for (const name of directNames) {
+    if (process.env[name]) {
+      return { name, value: process.env[name] };
+    }
+  }
+  if (pattern) {
+    for (const [k, v] of Object.entries(process.env)) {
+      if (v && pattern.test(k)) {
+        return { name: k, value: v };
+      }
+    }
+  }
+  return { name: "", value: "" };
+}
 
-  const serviceKey = cleanEnvVal(
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_SECRET_KEY ||
-      "",
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-      ? "SUPABASE_SERVICE_ROLE_KEY"
-      : "SUPABASE_SECRET_KEY"
+function resolveSupabaseInputs() {
+  const urlMatch = findEnvVar(
+    [
+      "SUPABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_URL",
+      "VITE_SUPABASE_URL",
+      "SUPABASE_PROJECT_URL",
+      "STORAGE_SUPABASE_URL",
+    ],
+    /^(?!.*(?:JWKS|FUNCTIONS|DB|POSTGRES)).*SUPABASE.*URL$/i
+  );
+  const keyMatch = findEnvVar(
+    [
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_SECRET_KEY",
+      "STORAGE_SUPABASE_SERVICE_ROLE_KEY",
+      "STORAGE_SUPABASE_SECRET_KEY",
+    ],
+    /SUPABASE.*(?:SERVICE_ROLE_KEY|SECRET_KEY)$/i
   );
 
+  const rawUrl = cleanEnvVal(urlMatch.value, urlMatch.name).replace(/\/+$/, "");
+  const serviceKey = cleanEnvVal(keyMatch.value, keyMatch.name);
+  return {
+    rawUrl,
+    serviceKey,
+    urlVarName: urlMatch.name,
+    keyVarName: keyMatch.name,
+  };
+}
+
+function getSupabaseEnv() {
+  const { rawUrl, serviceKey } = resolveSupabaseInputs();
   if (!rawUrl || !serviceKey) return null;
   let parsed;
   try {
@@ -51,23 +81,7 @@ function getSupabaseEnv() {
 }
 
 export function getSupabaseDiagnostics() {
-  const rawUrl = cleanEnvVal(
-    process.env.SUPABASE_URL ||
-      process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      process.env.VITE_SUPABASE_URL ||
-      process.env.SUPABASE_PROJECT_URL ||
-      "",
-    "SUPABASE_URL"
-  ).replace(/\/+$/, "");
-  const serviceKey = cleanEnvVal(
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_SECRET_KEY ||
-      "",
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-      ? "SUPABASE_SERVICE_ROLE_KEY"
-      : "SUPABASE_SECRET_KEY"
-  );
-
+  const { rawUrl, serviceKey, urlVarName, keyVarName } = resolveSupabaseInputs();
   let validUrl = false;
   if (rawUrl) {
     try {
@@ -78,11 +92,18 @@ export function getSupabaseDiagnostics() {
     }
   }
 
+  const detectedKeys = Object.keys(process.env)
+    .filter((k) => /SUPABASE/i.test(k) && Boolean(process.env[k]))
+    .sort();
+
   return {
     configured: Boolean(rawUrl && validUrl && serviceKey),
     hasUrl: Boolean(rawUrl),
     validUrl,
     hasKey: Boolean(serviceKey),
+    urlVarName: urlVarName || null,
+    keyVarName: keyVarName || null,
+    detectedKeys,
   };
 }
 

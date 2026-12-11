@@ -122,22 +122,74 @@ const isServerlessRuntime = Boolean(
   process.env.VERCEL || process.env.VERCEL_ENV || process.env.AWS_LAMBDA_FUNCTION_NAME
 );
 
-function assertAccountPersistenceReady() {
+function getDemoTokenSecret() {
+  return (
+    process.env.SESSION_SECRET ||
+    process.env.CAPTCHA_SECRET ||
+    "ticketchain-stateless-demo-key"
+  );
+}
+
+function createStatelessDemoToken(expiresAt) {
+  const payload = Buffer.from(
+    JSON.stringify({ email: DEMO_ACCOUNT.email, exp: expiresAt })
+  ).toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getDemoTokenSecret())
+    .update(payload)
+    .digest("base64url");
+  return `demo.${payload}.${sig}`;
+}
+
+function verifyStatelessDemoToken(token) {
+  if (!String(token || "").startsWith("demo.")) return null;
+  const parts = String(token).split(".");
+  if (parts.length !== 3) return null;
+  const [, payload, sig] = parts;
+  const expected = crypto
+    .createHmac("sha256", getDemoTokenSecret())
+    .update(payload)
+    .digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (
+      parsed?.email !== DEMO_ACCOUNT.email ||
+      !parsed?.exp ||
+      Number(parsed.exp) < Date.now()
+    ) {
+      return null;
+    }
+    return { email: parsed.email, expiresAt: Number(parsed.exp) };
+  } catch {
+    return null;
+  }
+}
+
+function assertAccountPersistenceReady({ allowDemoFallback = false } = {}) {
+  if (allowDemoFallback) return;
   if (isServerlessRuntime && !hasSupabaseConfig()) {
     const diag = getSupabaseDiagnostics();
+    const seenList = diag.detectedKeys.length
+      ? ` Detected env keys: ${diag.detectedKeys.join(", ")}.`
+      : " Detected SUPABASE env keys in this Vercel runtime: none.";
     let msg;
     if (!diag.hasUrl && !diag.hasKey) {
       msg =
-        "Supabase environment variables are not present in this live deployment yet. In Vercel -> Project Settings -> Environment Variables, ensure SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) are enabled for Production & Preview, then click Redeploy.";
+        `Supabase environment variables are not present in this live Vercel deployment yet.${seenList} Verify you added SUPABASE_URL and SUPABASE_SECRET_KEY to THIS exact Vercel project (Production & Preview) and clicked Redeploy.`;
     } else if (!diag.hasUrl) {
       msg =
-        "SUPABASE_URL is missing in this live deployment. Add it in Vercel Environment Variables and Redeploy.";
+        `SUPABASE_URL is missing in this live deployment.${seenList} Add SUPABASE_URL in Vercel Environment Variables and Redeploy.`;
     } else if (!diag.validUrl) {
       msg =
-        "SUPABASE_URL in this live deployment is not a valid https:// URL. Fix it in Vercel Environment Variables and Redeploy.";
+        `SUPABASE_URL in this live deployment is not a valid https:// URL.${seenList} Fix it in Vercel Environment Variables and Redeploy.`;
     } else {
       msg =
-        "SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is missing in this live deployment. Add it in Vercel Environment Variables and Redeploy.";
+        `SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is missing in this live deployment.${seenList} Note: SUPABASE_PUBLISHABLE_KEY alone cannot replace SUPABASE_SECRET_KEY. Add SUPABASE_SECRET_KEY in Vercel Environment Variables and Redeploy.`;
     }
     const err = new Error(msg);
     err.status = 503;
@@ -146,8 +198,8 @@ function assertAccountPersistenceReady() {
 }
 
 const accountStore = {
-  async findByEmail(email) {
-    assertAccountPersistenceReady();
+  async findByEmail(email, opts = {}) {
+    assertAccountPersistenceReady(opts);
     if (hasSupabaseConfig()) {
       const rows = await supabaseRest("accounts", {
         query: `email=eq.${encodeURIComponent(email)}&select=id,email,full_name,password_hash,wallet_address,created_at&limit=1`,
@@ -255,7 +307,7 @@ const accountStore = {
       };
     }
 
-    return db
+    const row = db
       .prepare(`
         SELECT
           s.token,
@@ -270,6 +322,25 @@ const accountStore = {
         WHERE s.token = ?
       `)
       .get(token);
+    if (row) return row;
+
+    const statelessDemo = verifyStatelessDemoToken(token);
+    if (statelessDemo) {
+      await ensureDemoSeeded();
+      const demoAcc = db
+        .prepare(
+          "SELECT id, email, full_name, wallet_address, created_at FROM accounts WHERE email = ?"
+        )
+        .get(DEMO_ACCOUNT.email);
+      if (demoAcc) {
+        return {
+          token,
+          expires_at: statelessDemo.expiresAt,
+          ...demoAcc,
+        };
+      }
+    }
+    return null;
   },
 
   async deleteSession(token) {
@@ -870,13 +941,22 @@ export function createAccountRouter() {
         return res.status(400).json({ error: "Email and password are required" });
       }
 
-      const account = await accountStore.findByEmail(email);
+      const isDemoEmail = email === DEMO_ACCOUNT.email;
+      if (isDemoEmail) {
+        await ensureDemoSeeded();
+      }
+      const account = await accountStore.findByEmail(email, {
+        allowDemoFallback: isDemoEmail,
+      });
       if (!account || !verifyPassword(password, account.password_hash)) {
         return res.status(401).json({ error: "Invalid email or password" });
       }
 
-      const token = crypto.randomBytes(32).toString("hex");
       const expiresAt = Date.now() + ACCOUNT_SESSION_TTL_MS;
+      const token =
+        !hasSupabaseConfig() && isDemoEmail
+          ? createStatelessDemoToken(expiresAt)
+          : crypto.randomBytes(32).toString("hex");
       await accountStore.createSession({
         accountId: account.id,
         token,
@@ -897,17 +977,23 @@ export function createAccountRouter() {
   router.post("/demo", authLimiter, async (req, res) => {
     try {
       await ensureDemoSeeded();
-      let account = await accountStore.findByEmail(DEMO_ACCOUNT.email);
+      let account = await accountStore.findByEmail(DEMO_ACCOUNT.email, {
+        allowDemoFallback: true,
+      });
       if (!account) {
         await seedDemoData({ forceReset: false });
-        account = await accountStore.findByEmail(DEMO_ACCOUNT.email);
+        account = await accountStore.findByEmail(DEMO_ACCOUNT.email, {
+          allowDemoFallback: true,
+        });
       }
       if (!account) {
         return res.status(503).json({ error: "Demo account is not available." });
       }
 
-      const token = crypto.randomBytes(32).toString("hex");
       const expiresAt = Date.now() + ACCOUNT_SESSION_TTL_MS;
+      const token = !hasSupabaseConfig()
+        ? createStatelessDemoToken(expiresAt)
+        : crypto.randomBytes(32).toString("hex");
       await accountStore.createSession({
         accountId: account.id,
         token,
